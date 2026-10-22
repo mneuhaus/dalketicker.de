@@ -207,8 +207,11 @@ deploy/sync: ## rsync code to the server (excludes .env and build artifacts)
 	  -e 'ssh -o BatchMode=yes' \
 	  ./ $(DEPLOY_HOST):$(DEPLOY_PATH)/
 
+# --pull: the base image is a floating tag (dunglas/frankenphp:1-php8.4), so
+# every deploy picks up the latest PHP/FrankenPHP patch release instead of a
+# stale cached layer.
 deploy/build: ## Build the new prod image (the running container keeps serving)
-	ssh -o BatchMode=yes $(DEPLOY_HOST) 'cd $(DEPLOY_PATH) && $(PROD) build app'
+	ssh -o BatchMode=yes $(DEPLOY_HOST) 'cd $(DEPLOY_PATH) && $(PROD) build --pull app'
 
 # Migrations run while the OLD app + scheduler are still serving, so they must
 # stay compatible with the previous release (expand/contract, see AGENTS.md).
