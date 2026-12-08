@@ -63,6 +63,13 @@ Off-Host-Kopie der Backups: `make deploy/backup/pull` holt das Backup-Volume
   AI-Pflege: 03:15 `dedup-ai`, 03:45 `categorize-ai --apply`, 04:15
   `summarize-ai --apply`, 04:45 `rededup`; sonntags 05:15
   `prune-unseen --apply`. Logs: `docker compose -f docker-compose.prod.yml logs scheduler`.
+- **KI:** Dedup, Kategorien, Kurzvorschau und der Spam-Filter des
+  Kontaktformulars laufen über die Claude API (offizielles SDK
+  `anthropic-ai/sdk`), gebündelt in `App\Ai\ClaudeClient`. Konfiguration in der
+  Server-`.env`: `ANTHROPIC_API_KEY` und optional `ANTHROPIC_MODEL` (Standard
+  `claude-sonnet-5-5`). Ohne Key überspringen die Pässe sich selbst, das
+  Kontaktformular lässt dann alles durch. Tests laufen über
+  `tests/Ai/FakeClaude.php` ohne Netz.
 - **DB-Backup:** Sidecar `db-backup` (`docker/backup.sh`) zieht täglich gegen
   03:00 einen `pg_dump -Fc` ins Volume `dalketicker-db-backups`, Aufbewahrung
   14 Tage. Manuell: `make deploy/backup`. Restore via `pg_restore`.

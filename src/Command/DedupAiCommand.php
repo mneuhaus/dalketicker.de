@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Ai\AiDeduper;
+use App\Ai\AiDeclinedException;
 use App\Ai\AiUnavailableException;
 use App\Ai\DuplicateMerger;
 use App\Entity\AiDedupDay;
@@ -96,7 +97,7 @@ final class DedupAiCommand extends Command
         }
 
         if (!$this->deduper->isConfigured()) {
-            $io->error('OPENROUTER_API_KEY ist nicht gesetzt – AI-Dedup übersprungen.');
+            $io->error('ANTHROPIC_API_KEY ist nicht gesetzt – AI-Dedup übersprungen.');
 
             return Command::FAILURE;
         }
@@ -162,6 +163,12 @@ final class DedupAiCommand extends Command
                 ++$reviewed;
                 try {
                     $proposals = $this->deduper->findDuplicates($day, $events, $region);
+                } catch (AiDeclinedException $e) {
+                    // Only this day: no fingerprint is stored, so it is reviewed
+                    // again next run; the remaining days still get their turn.
+                    $io->warning(sprintf('Tag %s/%s übersprungen: %s', $region->getKey(), $dayKey, $e->getMessage()));
+
+                    continue;
                 } catch (AiUnavailableException $e) {
                     // Don't store the day's fingerprint — it gets re-reviewed next
                     // run; days processed before this one stay saved.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Ai\AiCategorizer;
+use App\Ai\AiDeclinedException;
 use App\Ai\AiUnavailableException;
 use App\Ai\CategoryApplier;
 use App\Entity\AiCategoryDecision;
@@ -134,7 +135,7 @@ final class CategorizeAiCommand extends Command
 
         $io->title(sprintf('KI-Kategorisierung %s%s – Modell: %s', $apply ? '(APPLY)' : '(Dry-Run)', $region !== null ? ' '.$region->getSiteName() : '', $this->categorizer->getModel()));
         if (!$this->categorizer->isConfigured()) {
-            $io->error('OPENROUTER_API_KEY ist nicht gesetzt.');
+            $io->error('ANTHROPIC_API_KEY ist nicht gesetzt.');
 
             return Command::FAILURE;
         }
@@ -165,6 +166,12 @@ final class CategorizeAiCommand extends Command
             ++$calls;
             try {
                 $proposals = $this->categorizer->classify($chunk)['proposals'];
+            } catch (AiDeclinedException $e) {
+                // Only this batch: it stays unmarked and is offered again next
+                // run, everything after it still gets its turn tonight.
+                $io->warning(sprintf('Batch übersprungen: %s', $e->getMessage()));
+
+                continue;
             } catch (AiUnavailableException $e) {
                 // Don't mark this batch as checked — it gets retried next run;
                 // batches flushed before this one stay saved.

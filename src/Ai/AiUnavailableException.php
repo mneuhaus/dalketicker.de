@@ -10,8 +10,9 @@ namespace App\Ai;
  * response). Callers abort the current run WITHOUT marking the batch as
  * processed — already stored batches stay saved, the rest is retried on the
  * next run. Distinct from "API answered with tool calls but skipped an event",
- * which is recorded as skipped/done by the commands.
+ * which is recorded as skipped/done by the commands. One subtype behaves
+ * differently: {@see AiDeclinedException}.
  */
-final class AiUnavailableException extends \RuntimeException
+class AiUnavailableException extends \RuntimeException
 {
 }

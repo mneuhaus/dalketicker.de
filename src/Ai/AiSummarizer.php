@@ -5,19 +5,14 @@ declare(strict_types=1);
 namespace App\Ai;
 
 use App\Entity\Event;
-use Psr\Log\LoggerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\DependencyInjection\Attribute\Target;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Asks an LLM (via OpenRouter) for a short 1–2 sentence teaser per event,
+ * Asks an LLM for a short 1–2 sentence teaser per event,
  * derived from its original description — shown in the list view. Mirrors
  * {@see AiCategorizer}: tool calling, never writes the DB, batch per request.
  */
 final class AiSummarizer
 {
-    private const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
     private const SYSTEM_TEMPLATE = <<<'TXT'
         Du schreibst für einen Veranstaltungskalender (%s) eine sehr kurze,
         sachliche Vorschau aus dem Originaltext einer Veranstaltung.
@@ -33,34 +28,31 @@ final class AiSummarizer
         TXT;
 
     public function __construct(
-        #[Target('openrouterClient')] private readonly HttpClientInterface $http,
-        private readonly LoggerInterface $logger,
-        #[Autowire('%env(OPENROUTER_API_KEY)%')] private readonly string $apiKey,
-        #[Autowire('%env(DEDUP_AI_MODEL)%')] private readonly string $model,
+        private readonly ClaudeClient $claude,
     ) {
     }
 
     public function isConfigured(): bool
     {
-        return trim($this->apiKey) !== '';
+        return $this->claude->isConfigured();
     }
 
     public function getModel(): string
     {
-        return $this->model;
+        return $this->claude->getModel();
     }
 
     /**
      * @param Event[] $events
      *
-     * @return array{summaries: array<int, string>, usage: array<string, int>}
+     * @return array{summaries: array<int, string>}
      *
      * @throws AiUnavailableException when the API is unreachable or errors out
      */
     public function summarize(array $events): array
     {
         if (!$this->isConfigured() || $events === []) {
-            return ['summaries' => [], 'usage' => []];
+            return ['summaries' => []];
         }
 
         $lines = [];
@@ -70,68 +62,26 @@ final class AiSummarizer
         }
 
         $region = $events[0]->getRegion();
-        $payload = [
-            'model' => $this->model,
-            'max_tokens' => 4096,
-            'tool_choice' => 'auto',
-            'tools' => [[
-                'type' => 'function',
-                'function' => [
-                    'name' => 'summarize',
-                    'description' => 'Kurze 1–2-Satz-Vorschau für ein Event.',
-                    'parameters' => [
-                        'type' => 'object',
-                        'properties' => [
-                            'event_id' => ['type' => 'integer'],
-                            'summary' => ['type' => 'string', 'description' => '1–2 Sätze, max ~220 Zeichen'],
-                        ],
-                        'required' => ['event_id', 'summary'],
-                    ],
+        $tool = [
+            'name' => 'summarize',
+            'description' => 'Kurze 1–2-Satz-Vorschau für ein Event.',
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => [
+                    'event_id' => ['type' => 'integer'],
+                    'summary' => ['type' => 'string', 'description' => '1–2 Sätze, max ~220 Zeichen'],
                 ],
-            ]],
-            'messages' => [
-                ['role' => 'system', 'content' => sprintf(self::SYSTEM_TEMPLATE, $region->getAreaName())],
-                ['role' => 'user', 'content' => "Fasse diese Veranstaltungen kurz zusammen:\n<event_data>\n".implode("\n", $lines)."\n</event_data>"],
+                'required' => ['event_id', 'summary'],
             ],
         ];
+        $system = sprintf(self::SYSTEM_TEMPLATE, $region->getAreaName());
+        $user = "Fasse diese Veranstaltungen kurz zusammen:\n<event_data>\n".implode("\n", $lines)."\n</event_data>";
 
-        try {
-            $res = $this->http->request('POST', self::ENDPOINT, [
-                'auth_bearer' => $this->apiKey,
-                'headers' => [
-                    'Content-Type' => 'application/json',
-                    'HTTP-Referer' => $region->getBaseUrl(),
-                    'X-Title' => $region->getSiteName(),
-                ],
-                'json' => $payload,
-                'timeout' => 90,
-            ]);
-            $status = $res->getStatusCode();
-            $data = $res->toArray(false);
-        } catch (\Throwable $e) {
-            $this->logger->error('AI summarize request failed: '.$e->getMessage());
+        $calls = $this->claude->callTool('summarize', $system, $user, $tool, 16000, 90);
 
-            throw new AiUnavailableException('KI-Anfrage fehlgeschlagen: '.$e->getMessage(), 0, $e);
-        }
-
-        if ($status >= 400 || isset($data['error'])) {
-            $this->logger->error('AI summarize API error', ['status' => $status, 'error' => $data['error'] ?? null]);
-
-            throw new AiUnavailableException(sprintf('KI-API-Fehler (HTTP %d).', $status));
-        }
-
-        // A truncated (finish_reason "length") or prose-only answer without tool
-        // calls is transient — abort so the caller retries the batch next run
-        // instead of storing empty summaries.
-        $finish = (string) ($data['choices'][0]['finish_reason'] ?? '');
-        if ($finish === 'length') {
-            $this->logger->error('AI summarize response truncated', ['finish_reason' => $finish]);
-
-            throw new AiUnavailableException('KI-Antwort abgeschnitten (max_tokens erreicht).');
-        }
-        if (($data['choices'][0]['message']['tool_calls'] ?? []) === []) {
-            $this->logger->error('AI summarize response without tool calls', ['finish_reason' => $finish]);
-
+        // A prose-only answer without tool calls is transient — abort so the
+        // caller retries the batch next run instead of recording "nothing".
+        if ($calls === []) {
             throw new AiUnavailableException('KI-Antwort ohne Tool-Aufrufe – Batch wird beim nächsten Lauf erneut versucht.');
         }
 
@@ -139,14 +89,7 @@ final class AiSummarizer
         $sentIds = array_map(static fn (Event $e) => (int) $e->getId(), $events);
 
         $summaries = [];
-        foreach ($data['choices'][0]['message']['tool_calls'] ?? [] as $call) {
-            if (($call['function']['name'] ?? null) !== 'summarize') {
-                continue;
-            }
-            $args = json_decode((string) ($call['function']['arguments'] ?? '{}'), true);
-            if (!\is_array($args)) {
-                continue;
-            }
+        foreach ($calls as $args) {
             $id = (int) ($args['event_id'] ?? 0);
             $summary = trim((string) ($args['summary'] ?? ''));
             if (\in_array($id, $sentIds, true) && $summary !== '') {
@@ -154,6 +97,6 @@ final class AiSummarizer
             }
         }
 
-        return ['summaries' => $summaries, 'usage' => $data['usage'] ?? []];
+        return ['summaries' => $summaries];
     }
 }

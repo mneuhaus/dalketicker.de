@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Ai\AiSummarizer;
+use App\Ai\AiDeclinedException;
 use App\Ai\AiUnavailableException;
 use App\Entity\Event;
 use App\Repository\EventRepository;
@@ -95,7 +96,7 @@ final class SummarizeAiCommand extends Command
 
         $io->title(sprintf('KI-Kurzvorschau %s%s – Modell: %s', $apply ? '(APPLY)' : '(Dry-Run)', $region !== null ? ' '.$region->getSiteName() : '', $this->summarizer->getModel()));
         if (!$this->summarizer->isConfigured()) {
-            $io->error('OPENROUTER_API_KEY ist nicht gesetzt.');
+            $io->error('ANTHROPIC_API_KEY ist nicht gesetzt.');
 
             return Command::FAILURE;
         }
@@ -118,6 +119,12 @@ final class SummarizeAiCommand extends Command
             ++$calls;
             try {
                 $summaries = $this->summarizer->summarize($chunk)['summaries'];
+            } catch (AiDeclinedException $e) {
+                // Only this batch: it stays unmarked and is offered again next
+                // run, everything after it still gets its turn tonight.
+                $io->warning(sprintf('Batch übersprungen: %s', $e->getMessage()));
+
+                continue;
             } catch (AiUnavailableException $e) {
                 // Don't mark this batch (no empty summaries) — it gets retried
                 // next run; batches flushed before this one stay saved.

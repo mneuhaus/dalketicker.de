@@ -6,13 +6,9 @@ namespace App\Ai;
 
 use App\Entity\Event;
 use App\Repository\CategoryRepository;
-use Psr\Log\LoggerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\DependencyInjection\Attribute\Target;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Asks an LLM (via OpenRouter, OpenAI-compatible API) to classify events into
+ * Asks an LLM to classify events into
  * our fixed category set. Mirrors {@see AiDeduper}: tool calling, the model
  * never writes to the DB — it just returns proposals, so a dry-run is trivial.
  *
@@ -21,38 +17,33 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class AiCategorizer
 {
-    private const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
-
     public function __construct(
-        #[Target('openrouterClient')] private readonly HttpClientInterface $http,
-        private readonly LoggerInterface $logger,
+        private readonly ClaudeClient $claude,
         private readonly CategoryRepository $categories,
-        #[Autowire('%env(OPENROUTER_API_KEY)%')] private readonly string $apiKey,
-        #[Autowire('%env(DEDUP_AI_MODEL)%')] private readonly string $model,
     ) {
     }
 
     public function isConfigured(): bool
     {
-        return trim($this->apiKey) !== '';
+        return $this->claude->isConfigured();
     }
 
     public function getModel(): string
     {
-        return $this->model;
+        return $this->claude->getModel();
     }
 
     /**
      * @param Event[] $events
      *
-     * @return array{proposals: array<int, array{slugs: list<string>, reason: string}>, usage: array<string, int>}
+     * @return array{proposals: array<int, array{slugs: list<string>, reason: string}>}
      *
      * @throws AiUnavailableException when the API is unreachable or errors out
      */
     public function classify(array $events): array
     {
         if (!$this->isConfigured() || $events === []) {
-            return ['proposals' => [], 'usage' => []];
+            return ['proposals' => []];
         }
 
         // Allowed categories straight from the catalogue (slug => name), so the
@@ -102,70 +93,27 @@ final class AiCategorizer
             - Für JEDES Event genau einen Aufruf von classify_event.
             TXT;
 
-        $payload = [
-            'model' => $this->model,
-            'max_tokens' => 4096,
-            'tool_choice' => 'auto',
-            'tools' => [[
-                'type' => 'function',
-                'function' => [
-                    'name' => 'classify_event',
-                    'description' => 'Ordnet ein Event einer Haupt- und optional einer Zweitkategorie zu.',
-                    'parameters' => [
-                        'type' => 'object',
-                        'properties' => [
-                            'event_id' => ['type' => 'integer'],
-                            'primary' => ['type' => 'string', 'enum' => $slugs, 'description' => 'Wichtigste Kategorie'],
-                            'secondary' => ['type' => 'string', 'enum' => $slugs, 'description' => 'Optionale zweite Kategorie'],
-                            'reason' => ['type' => 'string', 'description' => 'Kurze Begründung (1 Satz)'],
-                        ],
-                        'required' => ['event_id', 'primary'],
-                    ],
+        $tool = [
+            'name' => 'classify_event',
+            'description' => 'Ordnet ein Event einer Haupt- und optional einer Zweitkategorie zu.',
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => [
+                    'event_id' => ['type' => 'integer'],
+                    'primary' => ['type' => 'string', 'enum' => $slugs, 'description' => 'Wichtigste Kategorie'],
+                    'secondary' => ['type' => 'string', 'enum' => $slugs, 'description' => 'Optionale zweite Kategorie'],
+                    'reason' => ['type' => 'string', 'description' => 'Kurze Begründung (1 Satz)'],
                 ],
-            ]],
-            'messages' => [
-                ['role' => 'system', 'content' => $system],
-                ['role' => 'user', 'content' => "Ordne diese Veranstaltungen ein:\n<event_data>\n".implode("\n", $lines)."\n</event_data>"],
+                'required' => ['event_id', 'primary'],
             ],
         ];
+        $user = "Ordne diese Veranstaltungen ein:\n<event_data>\n".implode("\n", $lines)."\n</event_data>";
 
-        try {
-            $res = $this->http->request('POST', self::ENDPOINT, [
-                'auth_bearer' => $this->apiKey,
-                'headers' => [
-                    'Content-Type' => 'application/json',
-                    'HTTP-Referer' => $region->getBaseUrl(),
-                    'X-Title' => $region->getSiteName(),
-                ],
-                'json' => $payload,
-                'timeout' => 90,
-            ]);
-            $status = $res->getStatusCode();
-            $data = $res->toArray(false);
-        } catch (\Throwable $e) {
-            $this->logger->error('AI categorize request failed: '.$e->getMessage());
+        $calls = $this->claude->callTool('categorize', $system, $user, $tool, 16000, 90);
 
-            throw new AiUnavailableException('KI-Anfrage fehlgeschlagen: '.$e->getMessage(), 0, $e);
-        }
-
-        if ($status >= 400 || isset($data['error'])) {
-            $this->logger->error('AI categorize API error', ['status' => $status, 'error' => $data['error'] ?? null]);
-
-            throw new AiUnavailableException(sprintf('KI-API-Fehler (HTTP %d).', $status));
-        }
-
-        // A truncated (finish_reason "length") or prose-only answer without tool
-        // calls is transient — abort so the caller retries the batch next run
-        // instead of marking every event as "no proposal".
-        $finish = (string) ($data['choices'][0]['finish_reason'] ?? '');
-        if ($finish === 'length') {
-            $this->logger->error('AI categorize response truncated', ['finish_reason' => $finish]);
-
-            throw new AiUnavailableException('KI-Antwort abgeschnitten (max_tokens erreicht).');
-        }
-        if (($data['choices'][0]['message']['tool_calls'] ?? []) === []) {
-            $this->logger->error('AI categorize response without tool calls', ['finish_reason' => $finish]);
-
+        // A prose-only answer without tool calls is transient — abort so the
+        // caller retries the batch next run instead of recording "nothing".
+        if ($calls === []) {
             throw new AiUnavailableException('KI-Antwort ohne Tool-Aufrufe – Batch wird beim nächsten Lauf erneut versucht.');
         }
 
@@ -173,14 +121,7 @@ final class AiCategorizer
         $sentIds = array_map(static fn (Event $e) => (int) $e->getId(), $events);
 
         $proposals = [];
-        foreach ($data['choices'][0]['message']['tool_calls'] ?? [] as $call) {
-            if (($call['function']['name'] ?? null) !== 'classify_event') {
-                continue;
-            }
-            $args = json_decode((string) ($call['function']['arguments'] ?? '{}'), true);
-            if (!\is_array($args)) {
-                continue;
-            }
+        foreach ($calls as $args) {
             $id = (int) ($args['event_id'] ?? 0);
             $primary = \in_array($args['primary'] ?? '', $slugs, true) ? $args['primary'] : null;
             if (!\in_array($id, $sentIds, true) || $primary === null) {
@@ -194,7 +135,7 @@ final class AiCategorizer
             $proposals[$id] = ['slugs' => $picked, 'reason' => trim((string) ($args['reason'] ?? ''))];
         }
 
-        return ['proposals' => $proposals, 'usage' => $data['usage'] ?? []];
+        return ['proposals' => $proposals];
     }
 
     /** @param list<string> $items */

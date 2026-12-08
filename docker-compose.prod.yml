@@ -19,8 +19,8 @@ x-app-environment: &app-environment
   TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
   DATABASE_URL: "postgresql://dalke:${DB_PASSWORD}@database:5432/dalketicker?serverVersion=16&charset=utf8"
   DEFAULT_URI: https://dalketicker.de
-  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
-  DEDUP_AI_MODEL: ${DEDUP_AI_MODEL:-anthropic/claude-sonnet-4.6}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
 
 services:
   app:

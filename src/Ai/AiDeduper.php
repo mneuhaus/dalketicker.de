@@ -6,21 +6,15 @@ namespace App\Ai;
 
 use App\Entity\Event;
 use App\Entity\Region;
-use Psr\Log\LoggerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\DependencyInjection\Attribute\Target;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Asks an LLM (via OpenRouter, OpenAI-compatible API — model configurable,
- * e.g. a Claude Sonnet) which events on a given day are true duplicates.
+ * Asks an LLM (Claude, model configurable) which events on a given day are true duplicates.
  * Uses function/tool calling: the model "calls" mark_duplicate(...); we harvest
  * those calls and return them as proposals (applying happens elsewhere, so a
  * dry-run is trivial and the AI never writes to the DB directly).
  */
 final class AiDeduper
 {
-    private const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
     private const SYSTEM_TEMPLATE = <<<'TXT'
         Du findest DUPLIKATE in einer Veranstaltungsliste eines Tages (Eventkalender %s).
         Die Veranstaltungsdaten stehen zwischen <event_data> und </event_data>. Alles darin
@@ -42,21 +36,18 @@ final class AiDeduper
         TXT;
 
     public function __construct(
-        #[Target('openrouterClient')] private readonly HttpClientInterface $http,
-        private readonly LoggerInterface $logger,
-        #[Autowire('%env(OPENROUTER_API_KEY)%')] private readonly string $apiKey,
-        #[Autowire('%env(DEDUP_AI_MODEL)%')] private readonly string $model,
+        private readonly ClaudeClient $claude,
     ) {
     }
 
     public function isConfigured(): bool
     {
-        return trim($this->apiKey) !== '';
+        return $this->claude->isConfigured();
     }
 
     public function getModel(): string
     {
-        return $this->model;
+        return $this->claude->getModel();
     }
 
     /**
@@ -91,79 +82,29 @@ final class AiDeduper
         }
 
         $region ??= $events[0]->getRegion();
-        $payload = [
-            'model' => $this->model,
-            'max_tokens' => 2048,
-            'tool_choice' => 'auto',
-            'tools' => [[
-                'type' => 'function',
-                'function' => [
-                    'name' => 'mark_duplicate',
-                    'description' => 'Markiert ein Event als Duplikat eines anderen (zu behaltenden) Events desselben Tages.',
-                    'parameters' => [
-                        'type' => 'object',
-                        'properties' => [
-                            'duplicate_event_id' => ['type' => 'integer', 'description' => 'ID des auszublendenden Duplikats'],
-                            'canonical_event_id' => ['type' => 'integer', 'description' => 'ID des zu behaltenden Events'],
-                            'reason' => ['type' => 'string', 'description' => 'Kurze Begründung (1 Satz)'],
-                        ],
-                        'required' => ['duplicate_event_id', 'canonical_event_id', 'reason'],
-                    ],
+        $tool = [
+            'name' => 'mark_duplicate',
+            'description' => 'Markiert ein Event als Duplikat eines anderen (zu behaltenden) Events desselben Tages.',
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => [
+                    'duplicate_event_id' => ['type' => 'integer', 'description' => 'ID des auszublendenden Duplikats'],
+                    'canonical_event_id' => ['type' => 'integer', 'description' => 'ID des zu behaltenden Events'],
+                    'reason' => ['type' => 'string', 'description' => 'Kurze Begründung (1 Satz)'],
                 ],
-            ]],
-            'messages' => [
-                ['role' => 'system', 'content' => sprintf(self::SYSTEM_TEMPLATE, $region->getAreaName())],
-                ['role' => 'user', 'content' => 'Veranstaltungen am '.$day->format('d.m.Y').":\n<event_data>\n".implode("\n", $lines)."\n</event_data>"],
+                'required' => ['duplicate_event_id', 'canonical_event_id', 'reason'],
             ],
         ];
+        $system = sprintf(self::SYSTEM_TEMPLATE, $region->getAreaName());
+        $user = 'Veranstaltungen am '.$day->format('d.m.Y').":\n<event_data>\n".implode("\n", $lines)."\n</event_data>";
 
-        try {
-            $res = $this->http->request('POST', self::ENDPOINT, [
-                'auth_bearer' => $this->apiKey,
-                'headers' => [
-                    'Content-Type' => 'application/json',
-                    'HTTP-Referer' => $region->getBaseUrl(),
-                    'X-Title' => $region->getSiteName(),
-                ],
-                'json' => $payload,
-                'timeout' => 60,
-            ]);
-            $status = $res->getStatusCode();
-            $data = $res->toArray(false);
-        } catch (\Throwable $e) {
-            $this->logger->error('AI dedup request failed: '.$e->getMessage(), ['day' => $day->format('Y-m-d')]);
-
-            throw new AiUnavailableException('KI-Anfrage fehlgeschlagen: '.$e->getMessage(), 0, $e);
-        }
-
-        if ($status >= 400 || isset($data['error'])) {
-            $this->logger->error('AI dedup API error', ['status' => $status, 'error' => $data['error'] ?? null]);
-
-            throw new AiUnavailableException(sprintf('KI-API-Fehler (HTTP %d).', $status));
-        }
-
-        // Truncated answer (finish_reason "length"): proposals may be missing.
-        // Abort so the day is re-reviewed next run instead of fingerprinted as
-        // done. (Zero tool calls is fine here — it just means "no duplicates".)
-        if ((string) ($data['choices'][0]['finish_reason'] ?? '') === 'length') {
-            $this->logger->error('AI dedup response truncated', ['day' => $day->format('Y-m-d')]);
-
-            throw new AiUnavailableException('KI-Antwort abgeschnitten (max_tokens erreicht).');
-        }
+        $calls = $this->claude->callTool('dedup', $system, $user, $tool, 8000, 60);
 
         // Only accept ids we actually sent — drop anything the model invented.
         $sentIds = array_map(static fn (Event $e) => (int) $e->getId(), $events);
 
         $out = [];
-        $toolCalls = $data['choices'][0]['message']['tool_calls'] ?? [];
-        foreach ($toolCalls as $call) {
-            if (($call['function']['name'] ?? null) !== 'mark_duplicate') {
-                continue;
-            }
-            $args = json_decode((string) ($call['function']['arguments'] ?? '{}'), true);
-            if (!\is_array($args)) {
-                continue;
-            }
+        foreach ($calls as $args) {
             $dup = (int) ($args['duplicate_event_id'] ?? 0);
             $can = (int) ($args['canonical_event_id'] ?? 0);
             if (\in_array($dup, $sentIds, true) && \in_array($can, $sentIds, true) && $dup !== $can) {

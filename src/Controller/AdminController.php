@@ -398,7 +398,7 @@ final class AdminController extends AbstractController
         }
         $region = $this->resolveAdminRegion($request);
         if (!$deduper->isConfigured()) {
-            $this->addFlash('error', 'AI-Dedup ist nicht konfiguriert (OPENROUTER_API_KEY fehlt).');
+            $this->addFlash('error', 'AI-Dedup ist nicht konfiguriert (ANTHROPIC_API_KEY fehlt).');
 
             return $this->redirectToRoute('admin_dedup', $this->adminRegionRedirectParams($request));
         }
@@ -514,7 +514,7 @@ final class AdminController extends AbstractController
         }
         $region = $this->resolveAdminRegion($request);
         if (!$categorizer->isConfigured()) {
-            $this->addFlash('error', 'AI ist nicht konfiguriert (OPENROUTER_API_KEY fehlt).');
+            $this->addFlash('error', 'AI ist nicht konfiguriert (ANTHROPIC_API_KEY fehlt).');
 
             return $this->redirectToRoute('admin_categorize', $this->adminRegionRedirectParams($request));
         }
