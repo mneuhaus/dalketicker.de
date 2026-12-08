@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Repository\SourceRepository;
+use App\Search\EventFilter;
 use App\Service\ContactFormToken;
 use App\Service\RegionContext;
 use App\Twig\RegionExtension;
@@ -60,6 +61,15 @@ final class PageController extends AbstractController
     public function app(): Response
     {
         return $this->render('page/app.html.twig');
+    }
+
+    /** Human-readable documentation of the public JSON API ({@see ApiController}). */
+    #[Route('/api', name: 'page_api', methods: ['GET'])]
+    public function api(): Response
+    {
+        return $this->render('page/api.html.twig', [
+            'periods' => EventFilter::PERIODS,
+        ]);
     }
 
     #[Route('/manifest.webmanifest', name: 'site_manifest', methods: ['GET'])]

@@ -97,6 +97,16 @@ Off-Host-Kopie der Backups: `make deploy/backup/pull` holt das Backup-Volume
   (Mehrfach-Kategorie über `kategorie[]`, Suche, Ort, Zeitraum). Sidebar-Filter
   in `templates/event/_sidebar.html.twig` (Checkboxen, Auto-Submit).
 
+- **Öffentliche JSON-API:** `ApiController` unter `/api/v1` (`events`,
+  `events/{id}`, `categories`, `cities`), Doku für Menschen unter `/api`
+  (`templates/page/api.html.twig`). Ohne Schlüssel, CORS offen, 5 Minuten
+  cachebar, pro IP gebremst (`framework.rate_limiter.api`). Filter sind die des
+  Listings (`EventFilter`), Terminserien werden hier aber nicht zusammengefasst.
+  Die Ausgabe läuft ausschließlich über die Feld-Whitelist in
+  `App\Api\EventNormalizer` — dort gelten dieselben Schranken wie auf der Seite
+  (facts-only: kein Text, kein Bild; Bild nur mit Freigabe). Neue Felder dort
+  ergänzen und in der Doku-Seite nachziehen; `/api/v1` bleibt abwärtskompatibel.
+
 ### Neue Quelle anbinden
 
 1. `SourceImporter` implementieren (Tag `app.source_importer`, eindeutiger

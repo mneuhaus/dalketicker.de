@@ -40,6 +40,12 @@ framework:
             policy: sliding_window
             limit: 3
             interval: '1 hour'
+        # Public JSON API: generous per-IP brake so one runaway script cannot
+        # keep the workers busy with LIKE searches (ApiController).
+        api:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
 
     #esi: true
     #fragments: true

@@ -1,0 +1,150 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}API – {{ site_name }}{% endblock %}
+{% block meta_description %}Die Veranstaltungen von {{ site_name }} als frei nutzbare JSON-API: abrufen, filtern und durchsuchen, ohne Anmeldung.{% endblock %}
+
+{% block body %}
+    {% set base = current_region.baseUrl ~ '/api/v1' %}
+    {% set code = 'rounded bg-black/5 px-1.5 py-0.5 font-mono text-[0.85em] text-ink' %}
+    {% set pre = 'overflow-x-auto rounded-xl bg-ink text-paper font-mono text-xs leading-relaxed p-4' %}
+    {% set th = 'text-left font-semibold text-ink py-2 pr-4 align-top' %}
+    {% set td = 'py-2 pr-4 align-top' %}
+
+    <article class="max-w-3xl mx-auto">
+        <h1 class="font-[family-name:var(--font-display)] text-3xl font-extrabold tracking-tight text-ink mb-6">API</h1>
+
+        <div class="space-y-8 text-ink/80 leading-relaxed">
+            <section>
+                <p>Alle Veranstaltungen von {{ site_name }} gibt es auch als JSON – zum Abrufen, Filtern und Durchsuchen. Die API ist frei nutzbar: kein Schlüssel, keine Anmeldung, auch direkt aus dem Browser (CORS ist offen).</p>
+                <pre class="{{ pre }} mt-4">curl -g "{{ base }}/events?zeitraum=wochenende&amp;kategorie[]=musik"</pre>
+            </section>
+
+            <section>
+                <h2 class="font-semibold text-ink mb-3">Endpunkte</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <tbody class="divide-y divide-black/5">
+                            <tr>
+                                <td class="{{ td }} whitespace-nowrap"><code class="{{ code }}">GET /api/v1/events</code></td>
+                                <td class="{{ td }}">Kommende Veranstaltungen, chronologisch, mit Filtern und Seiten.</td>
+                            </tr>
+                            <tr>
+                                <td class="{{ td }} whitespace-nowrap"><code class="{{ code }}">GET /api/v1/events/{id}</code></td>
+                                <td class="{{ td }}">Eine einzelne Veranstaltung.</td>
+                            </tr>
+                            <tr>
+                                <td class="{{ td }} whitespace-nowrap"><code class="{{ code }}">GET /api/v1/categories</code></td>
+                                <td class="{{ td }}">Alle Kategorien mit ihrem Kürzel für den Filter <code class="{{ code }}">kategorie[]</code>.</td>
+                            </tr>
+                            <tr>
+                                <td class="{{ td }} whitespace-nowrap"><code class="{{ code }}">GET /api/v1/cities</code></td>
+                                <td class="{{ td }}">Alle Orte mit kommenden Veranstaltungen, für den Filter <code class="{{ code }}">ort</code>.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section>
+                <h2 class="font-semibold text-ink mb-3">Filter für <code class="{{ code }}">/events</code></h2>
+                <p class="mb-3">Es sind dieselben Parameter wie in der Adresszeile der Website – eine dort zusammengeklickte Ansicht lässt sich also direkt übernehmen. Alle Filter sind kombinierbar.</p>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-black/10">
+                                <th class="{{ th }}">Parameter</th>
+                                <th class="{{ th }}">Bedeutung</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-black/5">
+                            <tr>
+                                <td class="{{ td }}"><code class="{{ code }}">q</code></td>
+                                <td class="{{ td }}">Volltextsuche in Titel, Beschreibung, Veranstaltungsort, Stadt und Quelle.</td>
+                            </tr>
+                            <tr>
+                                <td class="{{ td }}"><code class="{{ code }}">kategorie[]</code></td>
+                                <td class="{{ td }}">Kategorie-Kürzel; mehrfach angeben für „eine von diesen".</td>
+                            </tr>
+                            <tr>
+                                <td class="{{ td }}"><code class="{{ code }}">ort</code></td>
+                                <td class="{{ td }}">Stadt, genau wie in <code class="{{ code }}">/cities</code> geschrieben.</td>
+                            </tr>
+                            <tr>
+                                <td class="{{ td }}"><code class="{{ code }}">zeitraum</code></td>
+                                <td class="{{ td }}">
+                                    Fester Zeitraum:
+                                    {% for key, label in periods %}<code class="{{ code }}">{{ key }}</code>{{ not loop.last ? ', ' }}{% endfor %}.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="{{ td }} whitespace-nowrap"><code class="{{ code }}">von</code>, <code class="{{ code }}">bis</code></td>
+                                <td class="{{ td }}">Eigener Zeitraum als <code class="{{ code }}">JJJJ-MM-TT</code>, beide Tage eingeschlossen; hat Vorrang vor <code class="{{ code }}">zeitraum</code>. Mit <code class="{{ code }}">von</code> lassen sich auch vergangene Termine abrufen.</td>
+                            </tr>
+                            <tr>
+                                <td class="{{ td }}"><code class="{{ code }}">kurse</code></td>
+                                <td class="{{ td }}"><code class="{{ code }}">only</code> zeigt nur Kurse (VHS und ähnliche), <code class="{{ code }}">hide</code> blendet sie aus.</td>
+                            </tr>
+                            <tr>
+                                <td class="{{ td }}"><code class="{{ code }}">limit</code></td>
+                                <td class="{{ td }}">Einträge pro Seite, 1 bis 100 (Standard: 50).</td>
+                            </tr>
+                            <tr>
+                                <td class="{{ td }}"><code class="{{ code }}">seite</code></td>
+                                <td class="{{ td }}">Seitennummer, ab 1.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="mt-3 text-sm">Ohne Zeitfilter kommt alles, was noch nicht vorbei ist. Anders als die Liste auf der Website fasst die API Terminserien nicht zusammen: Jeder Termin ist ein eigener Eintrag.</p>
+            </section>
+
+            <section>
+                <h2 class="font-semibold text-ink mb-3">Antwort</h2>
+                <pre class="{{ pre }}">{
+  "meta":  { "total": 2931, "page": 1, "pages": 59, "limit": 50 },
+  "links": { "self": "…", "prev": null, "next": "{{ base }}/events?seite=2" },
+  "data": [
+    {
+      "id": 4711,
+      "title": "Jazz im Park",
+      "url": "{{ current_region.baseUrl }}/event/4711-jazz-im-park",
+      "start": "2027-06-12T19:30:00+02:00",
+      "end": "2027-06-12T22:00:00+02:00",
+      "allDay": false,
+      "location": {
+        "name": "Stadtpark", "street": "Parkstraße 1", "postalCode": "33330",
+        "city": "Gütersloh", "latitude": 51.9, "longitude": 8.38
+      },
+      "categories": [ { "slug": "musik", "name": "Musik", "color": "#7c3aed" } ],
+      "isCourse": false,
+      "bookingStatus": null,
+      "price": "Eintritt frei",
+      "organizer": "Kulturverein",
+      "summary": "…",
+      "description": "…",
+      "image": "{{ current_region.baseUrl }}/img/4711",
+      "source": { "name": "Kulturverein", "url": "https://…" }
+    }
+  ]
+}</pre>
+                <ul class="mt-4 space-y-2 text-sm list-disc pl-5">
+                    <li><code class="{{ code }}">start</code> und <code class="{{ code }}">end</code> sind Ortszeit mit Zeitzonen-Versatz (ISO 8601). Bei ganztägigen Terminen (<code class="{{ code }}">allDay</code>) steht dort nur das Datum, das Enddatum ist der letzte Tag. <code class="{{ code }}">end</code> kann fehlen (<code class="{{ code }}">null</code>).</li>
+                    <li><code class="{{ code }}">summary</code>, <code class="{{ code }}">description</code> und <code class="{{ code }}">image</code> sind <code class="{{ code }}">null</code>, wo wir Texte oder Bilder einer Quelle nicht weitergeben dürfen. Titel, Termin, Ort und der Link zum Original sind immer dabei. <code class="{{ code }}">description</code> ist reiner Text ohne HTML.</li>
+                    <li><code class="{{ code }}">bookingStatus</code> ist bei Kursen einer von <code class="{{ code }}">open</code>, <code class="{{ code }}">few_left</code>, <code class="{{ code }}">waitlist</code>, <code class="{{ code }}">full</code>, <code class="{{ code }}">cancelled</code>, <code class="{{ code }}">closed</code>, sonst <code class="{{ code }}">null</code>.</li>
+                    <li><code class="{{ code }}">price</code> ist Freitext, so wie ihn die Quelle angibt.</li>
+                    <li>Fehler kommen als <code class="{{ code }}">{"error": {"status": 400, "message": "…"}}</code> mit passendem HTTP-Status.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h2 class="font-semibold text-ink mb-2">Spielregeln</h2>
+                <ul class="space-y-2 list-disc pl-5">
+                    <li>Die Daten werden alle drei Stunden aktualisiert, Antworten dürfen fünf Minuten zwischengespeichert werden. Häufigeres Abfragen bringt nichts Neues.</li>
+                    <li>Pro Adresse sind 120 Anfragen pro Minute möglich, danach antwortet die API mit <code class="{{ code }}">429</code>.</li>
+                    <li>Alle Angaben ohne Gewähr. Titel, Texte und Bilder gehören dem jeweiligen Veranstalter – bitte verlinke auf das Original (<code class="{{ code }}">source.url</code>) oder auf {{ site_name }} (<code class="{{ code }}">url</code>). Mehr dazu unter <a href="{{ path('page_quellen') }}" class="text-brand-700 underline">Quellen &amp; Hinweise</a>.</li>
+                    <li>Lieber gleich im Kalender? Das gefilterte Programm gibt es auch als <a href="{{ path('event_feed') }}" class="text-brand-700 underline">iCal-Abo</a>.</li>
+                </ul>
+            </section>
+        </div>
+    </article>
+{% endblock %}

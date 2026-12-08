@@ -291,6 +291,39 @@ class EventRepository extends ServiceEntityRepository
     }
 
     /**
+     * Every visible occurrence in the filter's time window (default: from now
+     * on), chronologically — for the JSON API. Unlike {@see findUpcoming} a
+     * recurring series is NOT collapsed to one representative: API consumers
+     * build their own views and need each date.
+     *
+     * @return Event[]
+     */
+    public function findOccurrences(EventFilter $filter, int $limit, int $offset = 0, ?Region $region = null): array
+    {
+        $qb = $this->visibleQueryBuilder($filter, $region);
+        $this->applyUpcomingWindow($qb, $filter);
+        $events = $qb
+            ->orderBy('e.startsAt', 'ASC')
+            // Unique tiebreaker, so OFFSET pagination neither repeats nor drops events.
+            ->addOrderBy('e.id', 'ASC')
+            ->setMaxResults($limit)
+            ->setFirstResult($offset)
+            ->getQuery()
+            ->getResult();
+        $this->preloadCategories($events);
+
+        return $events;
+    }
+
+    public function countOccurrences(EventFilter $filter, ?Region $region = null): int
+    {
+        $qb = $this->visibleQueryBuilder($filter, $region);
+        $this->applyUpcomingWindow($qb, $filter);
+
+        return (int) $qb->select('COUNT(e.id)')->getQuery()->getSingleScalarResult();
+    }
+
+    /**
      * Batch-initialize the lazy category collections of already-loaded events in
      * a single query (instead of one query per event when a list/feed renders
      * them). Doctrine hydrates the fetch-joined collections onto the managed

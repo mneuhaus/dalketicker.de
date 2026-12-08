@@ -6,6 +6,7 @@
     <url><loc>{{ current_region.baseUrl }}{{ path('event_month', {year: 'now'|date('Y'), month: 'now'|date('n')}) }}</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
     <url><loc>{{ current_region.baseUrl }}{{ path('event_surprise') }}</loc><changefreq>daily</changefreq><priority>0.5</priority></url>
     <url><loc>{{ current_region.baseUrl }}{{ path('page_quellen') }}</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+    <url><loc>{{ current_region.baseUrl }}{{ path('page_api') }}</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
     <url><loc>{{ current_region.baseUrl }}{{ path('page_datenschutz') }}</loc><changefreq>yearly</changefreq><priority>0.1</priority></url>
     <url><loc>{{ current_region.baseUrl }}{{ path('page_impressum') }}</loc><changefreq>yearly</changefreq><priority>0.1</priority></url>
 {% for e in events %}
