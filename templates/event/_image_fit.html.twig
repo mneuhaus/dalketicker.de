@@ -9,6 +9,9 @@
 <style>
     /* --- Detail page --- */
     .evdetail .evimg{ display:block; width:100%; height:auto; max-width:var(--evnatw,100%); margin-inline:auto; }
+    /* Full-width image: the credit sits bottom right, inset like the text below. */
+    .evdetail:not(.is-portrait):not(.is-square):not(.is-small) .evimg-credit{ text-align:right; padding-inline:1.5rem; }
+    @media (min-width:640px){ .evdetail:not(.is-portrait):not(.is-square):not(.is-small) .evimg-credit{ padding-inline:2rem; } }
     @media (min-width:640px){
         .evdetail.is-portrait, .evdetail.is-square, .evdetail.is-small{ display:flex; align-items:flex-start; }
         .evdetail.is-portrait>.evimg-wrap, .evdetail.is-square>.evimg-wrap, .evdetail.is-small>.evimg-wrap{ flex:0 0 auto; padding:1.5rem 0 1.5rem 1.5rem; }
