@@ -34,6 +34,8 @@ final class CatalogSeeder
      */
     private const FACTS_ONLY_SOURCES = [
         'auf_schluer', 'radio_gt', 'erfolgskreis_gt', 'marktcom', 'flowl',
+        // Pool fed by many independent parishes, not one organizer's own site.
+        'ekvw_gt',
         'paderborner_land_events', 'teutoburgerwald_events', 'teutoburgerwald_minden_luebbecke_events', 'westliches_weserbergland_events',
         'owl_live_paderborn', 'nw_kreis_paderborn_events',
         'ewu_bund_reitsport', 'ewu_bund_reitsport_paderborn',
@@ -359,6 +361,8 @@ final class CatalogSeeder
             'kommunal_events', 'hnf', 'ewu_bund', 'paderhalle', 'kloster_dalheim',
             'bielefeld_jetzt', 'ikiss_modid11', 'museum_pab', 'sitepark_teasers',
             'stadtbib_rietberg',
+            // Added 2026-12-08:
+            'wp_event_manager', 'ekvw',
         ];
         $disabledInitially = [
             // Site currently returns 403 to the importer user agent; keep the
@@ -387,6 +391,8 @@ final class CatalogSeeder
             ['musikschule_gt', 'Musikschule für den Kreis Gütersloh', SourceType::Html, 'https://www.musikschule-guetersloh.de/veranstaltungen', 'musikschule_gt', 'Gütersloh'],
             ['wapelbad', 'Wapelbad', SourceType::Html, 'https://www.wapelbad.de/about-1', 'wapelbad', 'Gütersloh'],
             ['stadtmuseum_gt', 'Stadtmuseum Gütersloh', SourceType::Html, 'https://www.stadtmuseum-guetersloh.de/termine', 'manual', 'Gütersloh'],
+            // Switched off in prod since 2026-12-09: the operator (pro Wirtschaft
+            // GT) asked by mail to stop the retrieval. Do not re-enable.
             ['erfolgskreis_gt', 'Erfolgskreis GT (kreisweit/Tourismus)', SourceType::Html, 'https://www.erfolgskreis-gt.de/veranstaltungen/', 'erfolgskreis_gt', 'Kreis Gütersloh'],
             ['radio_gt', 'Radio Gütersloh Veranstaltungstipps', SourceType::Html, 'https://www.radioguetersloh.de/service/veranstaltungstipps/126484', 'radio_gt', 'Kreis Gütersloh'],
             ['anno_events', 'ANNO-EVENTS', SourceType::Html, 'https://anno-events.de/', 'anno_events', 'Gütersloh'],
@@ -427,12 +433,20 @@ final class CatalogSeeder
             ['gtv1879', 'GTV 1879 – Termine', SourceType::Html, 'https://gtv1879.de/termine/', 'gtv1879', 'Gütersloh'],
             ['gt_isselhorst', 'Isselhorster Werbegemeinschaft', SourceType::Html, 'http://www.gt-isselhorst.de/veranstaltungen/', 'gt_isselhorst', 'Gütersloh'],
             ['sv_pavenstaedt', 'SV Pavenstädt – Termine', SourceType::Html, 'https://www.xn--sv-pavenstdt-pcb.de/index.php?option=com_content&view=article&id=147&Itemid=118', 'sv_pavenstaedt', 'Gütersloh'],
+            ['stadt_halle', 'Stadt Halle (Westf.) Veranstaltungskalender', SourceType::Ics, 'https://www.hallewestfalen.de/veranstaltungen/veranstaltungen.ical?zeitauswahl=1&auswahl_woche_tage=730&onlyMonat_select=0&selected_kommune=22700', 'ics', 'Halle (Westf.)'],
+            ['farmhouse_jazzclub', 'Farmhouse Jazzclub', SourceType::Rss, 'https://farmhouse-jazzclub.de/?feed=event_feed', 'wp_event_manager', 'Harsewinkel'],
+            ['ekvw_gt', 'Ev. Kirchenkreis Gütersloh – Konzerte', SourceType::Html, 'https://veranstaltungen-ekvw.de/kalender', 'ekvw', 'Gütersloh'],
         ];
 
         $out = [];
         foreach ($catalog as [$key, $name, $type, $url, $importer, $city]) {
             $out[$key] = ['guetersloh', $name, $type, $url, $importer, $city, \in_array($importer, $ready, true)];
         }
+        // The municipal calendar also carries council and committee meetings.
+        $out['stadt_halle'][7] = ['excludeCategories' => ['Politische Sitzungen', 'Politik / Kommunalpolitik']];
+        $out['farmhouse_jazzclub'][7] = ['venue' => 'Farmhouse Jazzclub', 'category' => 'musik'];
+        // 19032 = Kirchenkreis Gütersloh; 4 = "Konzerte / Theater / Musik".
+        $out['ekvw_gt'][7] = ['region' => 19032, 'eventTypes' => [4]];
 
         // [key => [name, type, url, importer, city, optional config]]
         $paderbornCatalog = [

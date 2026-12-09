@@ -17,6 +17,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   - city:        default city when LOCATION carries no place
  *   - venue:       default venue name
  *   - category:    default category slug
+ *   - excludeCategories: CATEGORIES labels whose events are skipped (e.g. the
+ *                  council meetings a municipal calendar also lists)
  */
 #[AutoconfigureTag('app.source_importer')]
 final class IcsImporter implements SourceImporter
@@ -118,6 +120,9 @@ final class IcsImporter implements SourceImporter
         if ($start === null) {
             return null;
         }
+        if ($this->isExcluded($fields, $config)) {
+            return null;
+        }
         // Same date-only test as for DTEND below: some feeds carry a bare
         // 8-digit value without the VALUE=DATE param. allDay must match,
         // otherwise the calendar grid treats the inclusive midnight end as a
@@ -156,6 +161,21 @@ final class IcsImporter implements SourceImporter
             raw: array_map(static fn ($f) => $f['value'], $fields),
             bookingStatus: $cancelled ? BookingStatus::Cancelled : null,
         );
+    }
+
+    /**
+     * @param array<string, array{value: string, params: array<string,string>}> $fields
+     * @param array<string, mixed>                                              $config
+     */
+    private function isExcluded(array $fields, array $config): bool
+    {
+        $excluded = array_map(mb_strtolower(...), (array) ($config['excludeCategories'] ?? []));
+        if ($excluded === []) {
+            return false;
+        }
+        $labels = array_map(static fn (string $label) => mb_strtolower(trim($label)), explode(',', $fields['CATEGORIES']['value'] ?? ''));
+
+        return array_intersect($labels, $excluded) !== [];
     }
 
     /** @param array<string, array{value: string, params: array<string,string>}> $fields */

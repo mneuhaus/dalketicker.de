@@ -16,11 +16,16 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class IcsImporterTest extends TestCase
 {
-    /** @return list<ImportedEvent> */
-    private function import(string $ics): array
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return list<ImportedEvent>
+     */
+    private function import(string $ics, array $config = []): array
     {
         $source = new Source('test_ics', 'Test ICS', SourceType::Ics, new Region('gt', 'Dalketicker', 'Kreis Gütersloh', 'dalketicker.de'));
         $source->setUrl('https://example.com/events.ics');
+        $source->setConfig($config);
         $importer = new IcsImporter(new MockHttpClient([new MockResponse($ics)]));
 
         return iterator_to_array($importer->import($source), false);
@@ -140,5 +145,23 @@ final class IcsImporterTest extends TestCase
         self::assertNull($events[0]->endsAt);
         self::assertNull($events[1]->endsAt);
         self::assertSame('2026-09-10 21:00', $events[2]->endsAt?->format('Y-m-d H:i'));
+    }
+
+    public function testEventsOfExcludedCategoriesAreSkipped(): void
+    {
+        $event = static fn (string $uid, string $summary, string $categories): string => implode("\r\n", [
+            'BEGIN:VEVENT', 'UID:'.$uid, 'SUMMARY:'.$summary, 'DTSTART:20260820T190000', 'CATEGORIES:'.$categories, 'END:VEVENT',
+        ]);
+        $ics = implode("\r\n", [
+            'BEGIN:VCALENDAR',
+            $event('a', 'Rat', 'Politische Sitzungen,Politik / Kommunalpolitik'),
+            $event('b', 'Flohmarkt', 'Basare / Flohmärkte,Familien'),
+            'END:VCALENDAR',
+        ]);
+
+        $events = $this->import($ics, ['excludeCategories' => ['politische sitzungen']]);
+
+        self::assertSame(['Flohmarkt'], array_map(static fn (ImportedEvent $e) => $e->title, $events));
+        self::assertCount(2, $this->import($ics));
     }
 }
