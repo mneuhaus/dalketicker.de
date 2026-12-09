@@ -74,8 +74,8 @@
     {% set showImage = event.canShowImage %}
     {% if showImage %}
         <div class="cm-img relative">
-            <img src="{{ path('image_proxy', {id: event.id}) }}" alt="Bild: {{ event.source.name }}" loading="lazy" class="cm-img-el">
-            <span class="pointer-events-none absolute bottom-[.75rem] right-[.75rem] max-w-[calc(100%-1.5rem)] truncate rounded bg-black/45 px-1 py-px text-[10px] leading-tight text-white/90">Bild: {{ event.source.name }}</span>
+            <img src="{{ path('image_proxy', {id: event.id}) }}" alt="Bild: {{ event.imageCreditLine }}" loading="lazy" class="cm-img-el">
+            <span class="pointer-events-none absolute bottom-[.75rem] right-[.75rem] max-w-[calc(100%-1.5rem)] truncate rounded bg-black/45 px-1 py-px text-[10px] leading-tight text-white/90">Bild: {{ event.imageCreditLine }}</span>
         </div>
     {% endif %}
     {{ bookmark }}

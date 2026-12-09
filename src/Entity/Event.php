@@ -92,6 +92,14 @@ class Event
     #[ORM\Column(length: 1024, nullable: true)]
     private ?string $imageUrl = null;
 
+    /**
+     * Author and licence of the image as the source states them ("© Jane Doe
+     * (CC BY 4.0)"). Shown instead of the bare source name; null = credit the
+     * source.
+     */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $imageCredit = null;
+
     #[ORM\Column(length: 120, nullable: true)]
     private ?string $price = null;
 
@@ -414,6 +422,24 @@ class Event
         $this->imageUrl = $imageUrl;
 
         return $this;
+    }
+
+    public function getImageCredit(): ?string
+    {
+        return $this->imageCredit;
+    }
+
+    public function setImageCredit(?string $imageCredit): static
+    {
+        $this->imageCredit = $imageCredit;
+
+        return $this;
+    }
+
+    /** What to print next to the image: the stated credit, else the source. */
+    public function getImageCreditLine(): string
+    {
+        return $this->imageCredit ?? $this->source->getName();
     }
 
     public function getPrice(): ?string

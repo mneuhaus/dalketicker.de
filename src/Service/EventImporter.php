@@ -334,6 +334,7 @@ final class EventImporter
         $event->setSourceUrl($dto->sourceUrl !== null ? substr($dto->sourceUrl, 0, 1024) : null);
         if (!$event->isFieldLocked('imageUrl')) {
             $event->setImageUrl($dto->imageUrl !== null ? substr($dto->imageUrl, 0, 1024) : null);
+            $event->setImageCredit($dto->imageUrl !== null && $dto->imageCredit !== null ? mb_substr($dto->imageCredit, 0, 255) : null);
         }
         $event->setPrice($dto->price !== null ? mb_substr($dto->price, 0, 120) : null);
         if (!$event->isFieldLocked('organizer')) {

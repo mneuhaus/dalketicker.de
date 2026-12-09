@@ -52,6 +52,7 @@ final class EventNormalizer
             'image' => $event->canShowImage()
                 ? $base.$this->urls->generate('image_proxy', ['id' => $event->getId()])
                 : null,
+            'imageCredit' => $event->canShowImage() ? $event->getImageCreditLine() : null,
             'source' => [
                 'name' => $event->getSource()->getName(),
                 'url' => self::httpUrlOrNull($event->getSourceUrl()),

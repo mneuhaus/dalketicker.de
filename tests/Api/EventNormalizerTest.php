@@ -66,7 +66,7 @@ final class EventNormalizerTest extends TestCase
 
         self::assertSame(
             ['id', 'title', 'url', 'start', 'end', 'allDay', 'location', 'categories', 'isCourse', 'bookingStatus',
-                'price', 'organizer', 'summary', 'description', 'image', 'source'],
+                'price', 'organizer', 'summary', 'description', 'image', 'imageCredit', 'source'],
             array_keys($data),
         );
         self::assertSame(['name', 'url'], array_keys($data['source']));

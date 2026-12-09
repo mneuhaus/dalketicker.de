@@ -64,9 +64,10 @@
             <article data-evdetail class="evdetail bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden">
                 {% if event.canShowImage %}
                     <div class="evimg-wrap">
-                        <img data-evimg src="{{ path('image_proxy', {id: event.id}) }}" alt="Bild: {{ event.source.name }}" class="evimg">
+                        <img data-evimg src="{{ path('image_proxy', {id: event.id}) }}" alt="Bild: {{ event.imageCreditLine }}" class="evimg">
                         <p class="mt-1.5 text-xs text-ink/40">
                             Bild:
+                            {% if event.imageCredit %}{{ event.imageCredit }}, via{% endif %}
                             {% if event.sourceUrl matches '#^https?://#' %}
                                 <a href="{{ event.sourceUrl }}" target="_blank" rel="noopener" class="hover:text-ink/60 hover:underline">{{ event.source.name }}</a>
                             {% else %}

@@ -6,39 +6,42 @@ namespace App\Importer;
 
 use App\Entity\Source;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
-use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Bespoke HTML importer for "Auf Schlür", the central Gütersloh event calendar
- * operated by Gütersloh Marketing GmbH. The events live on
- * https://veranstaltungen-gt.de/ (not auf-schluer.de).
+ * Importer for "Auf Schlür", the Gütersloh event calendar of Gütersloh
+ * Marketing GmbH at https://veranstaltungen-gt.de/. It reads the calendar's
+ * documented JSON interface ("Technische Hinweise zur Datenschnittstelle",
+ * V 1.2), which Gütersloh Marketing pointed us to on 2026-12-09 together with
+ * the permission to show descriptions, images and image credits:
  *
- * The list page /times?type=what is fully server-side rendered (custom CMS,
- * CakePHP-style URLs), no JS required. Each event is a `.media` block carrying
- * machine-readable `<time datetime="Y-m-d H:i:s">` start/end stamps, a detail
- * link `/events/view/{ID}`, the title, optional subtitle, location and category
- * tags. We parse those directly, no per-event ICS fetch needed.
+ *   /times/index/from:2026-12-09/to:2027-03-09/limit:500.json
  *
- * Each row also carries a `.g-thumb a.list-thumb img` thumbnail; we hotlink it
- * (absolute URL, never downloaded) and always link back to the original detail
- * page via sourceUrl.
+ * One entry is one date ("Time") of an event; an event with several dates
+ * comes back several times. A request returns at most 500 entries and offers
+ * no further page, so a full answer is split into two shorter periods instead
+ * of being trusted.
+ *
+ * The interface also hands out the name, phone number and e-mail address of
+ * whoever submitted an event. None of that is read: only the fields mapped
+ * below ever leave this class.
  */
 #[AutoconfigureTag('app.source_importer')]
 final class AufSchluerImporter implements SourceImporter
 {
     private const BASE_URL = 'https://veranstaltungen-gt.de';
-    private const LIST_URL = self::BASE_URL.'/times?type=what';
+    private const TZ = 'Europe/Berlin';
+    private const USER_AGENT = 'Dalketicker/1.0 (+https://dalketicker.de)';
+    private const LIMIT = 500;
+    private const MONTHS_AHEAD = 18;
 
-    /** Maps the site's category tag labels onto our allowed category slugs. */
+    /** Maps the calendar's category names onto our category slugs. */
     private const CATEGORY_MAP = [
         'kunst und kultur' => 'kunst',
         'konzerte und parties' => 'musik',
         'kinder und familie' => 'familie',
         'freizeit' => 'sonstiges',
         '(stadt)feste' => 'markt',
-        'stadtfeste' => 'markt',
-        'feste' => 'markt',
         'sonstiges' => 'sonstiges',
         'sport' => 'sport',
     ];
@@ -54,201 +57,199 @@ final class AufSchluerImporter implements SourceImporter
 
     public function import(Source $source): iterable
     {
-        $url = $source->getUrl() ?: self::LIST_URL;
-        $config = $source->getConfig();
-        $city = $config['city'] ?? 'Gütersloh';
+        $city = $source->getConfig()['city'] ?? 'Gütersloh';
+        $tz = new \DateTimeZone(self::TZ);
+        $from = new \DateTimeImmutable('today', $tz);
+        $seen = [];
 
-        $html = $this->http->request('GET', $url, [
-            'headers' => ['User-Agent' => 'Dalketicker/1.0 (+https://dalketicker.neuhaus.nrw)'],
-            'timeout' => 30,
-        ])->getContent();
-
-        $crawler = new Crawler($html, $url);
-
-        foreach ($crawler->filter('div.media div.media-row') as $node) {
-            $row = new Crawler($node);
-            $event = $this->mapRow($row, $city);
-            if ($event !== null) {
+        foreach ($this->fetch($from, $from->modify('+'.self::MONTHS_AHEAD.' months')) as $entry) {
+            $event = $this->mapEntry($entry, \is_string($city) ? $city : 'Gütersloh', $tz);
+            // Periods overlap on their boundary day and long-running events
+            // fall into several of them.
+            if ($event !== null && !isset($seen[(string) $event->externalId])) {
+                $seen[(string) $event->externalId] = true;
                 yield $event;
             }
         }
     }
 
-    private function mapRow(Crawler $row, string $city): ?ImportedEvent
+    /**
+     * @return iterable<array<string, mixed>>
+     */
+    private function fetch(\DateTimeImmutable $from, \DateTimeImmutable $to): iterable
     {
-        $titleLink = $row->filter('h2.media-heading a');
-        if ($titleLink->count() === 0) {
+        $url = sprintf('%s/times/index/from:%s/to:%s/limit:%d.json', self::BASE_URL, $from->format('Y-m-d'), $to->format('Y-m-d'), self::LIMIT);
+        $data = json_decode($this->http->request('GET', $url, [
+            'headers' => ['User-Agent' => self::USER_AGENT, 'Accept' => 'application/json'],
+            'timeout' => 60,
+        ])->getContent(), true);
+
+        if (!\is_array($data) || !\is_array($data['times'] ?? null)) {
+            // Fail loudly: an unreadable answer must not look like "no events".
+            throw new \RuntimeException(sprintf('%s did not return the expected JSON.', $url));
+        }
+
+        if (\count($data['times']) < self::LIMIT) {
+            yield from $data['times'];
+
+            return;
+        }
+
+        // Full answer: there may be more than we were given.
+        $days = (int) $from->diff($to)->days;
+        if ($days < 2) {
+            throw new \RuntimeException(sprintf('More than %d entries between %s and %s.', self::LIMIT, $from->format('Y-m-d'), $to->format('Y-m-d')));
+        }
+        $middle = $from->modify('+'.intdiv($days, 2).' days');
+        yield from $this->fetch($from, $middle);
+        yield from $this->fetch($middle, $to);
+    }
+
+    /** @param array<string, mixed> $entry */
+    private function mapEntry(array $entry, string $city, \DateTimeZone $tz): ?ImportedEvent
+    {
+        $time = \is_array($entry['Time'] ?? null) ? $entry['Time'] : [];
+        $event = \is_array($entry['Event'] ?? null) ? $entry['Event'] : [];
+
+        $timeId = self::str($time['id'] ?? null);
+        $eventId = self::str($event['id'] ?? null);
+        $title = self::str($event['title'] ?? null);
+        $start = self::date($time['from'] ?? null, $tz);
+        if ($timeId === '' || $eventId === '' || $title === '' || $start === null || ($event['is_public'] ?? true) !== true) {
             return null;
         }
 
-        $title = $this->text($titleLink->text(''));
-        if ($title === '') {
-            return null;
+        $end = self::date($time['to'] ?? null, $tz);
+        if ($end !== null && $end <= $start) {
+            $end = null;
         }
 
-        $href = $titleLink->attr('href') ?? '';
-        $sourceUrl = $this->absoluteUrl($href);
-        $externalId = $this->extractEventId($href);
-
-        [$start, $end] = $this->parseTimes($row);
-        if ($start === null) {
-            return null;
-        }
-
-        // 08:00 with both date stamps spanning months is the site's marker for
-        // multi-day / open-ended runs; treat midnight-aligned ones as all-day.
-        $allDay = $start->format('H:i') === '00:00' && ($end === null || $end->format('H:i') === '00:00');
-
-        $subtitle = $this->firstText($row, 'h3');
-
-        $venueName = null;
-        $locationParts = [];
-        $locationLink = $row->filter('p.p-location a');
-        if ($locationLink->count() > 0) {
-            $venueName = $this->text($locationLink->first()->text(''));
-            if ($venueName !== '') {
-                $locationParts[] = $venueName;
-            }
-        }
-        $sublocation = $this->firstText($row, 'p.p-location span.sublocation');
-        if ($sublocation !== '') {
-            $locationParts[] = $sublocation;
-        }
-        $locationText = $locationParts !== [] ? implode(', ', $locationParts) : null;
+        $location = \is_array($event['Location'] ?? null) ? $event['Location'] : [];
+        $venue = self::str($location['name'] ?? null);
+        $image = self::str($event['img_name'] ?? null);
 
         return new ImportedEvent(
             title: $title,
             startsAt: $start,
             endsAt: $end,
-            allDay: $allDay,
-            description: $subtitle !== '' ? $subtitle : null,
-            venueName: $venueName ?: null,
+            // Midnight on both ends is the calendar's way of saying "no time".
+            allDay: $start->format('H:i') === '00:00' && ($end === null || $end->format('H:i') === '00:00'),
+            description: $this->description($event),
+            venueName: $venue !== '' ? $venue : null,
             city: $city,
-            locationText: $locationText,
-            categorySlug: $this->mapCategory($row),
-            sourceUrl: $sourceUrl,
-            imageUrl: $this->extractImageUrl($row),
-            externalId: $externalId,
-            raw: [
-                'href' => $href,
-                'title' => $title,
-                'subtitle' => $subtitle,
-                'location' => $locationText,
-            ],
+            locationText: $this->locationText($event, $venue),
+            sourceUrl: self::BASE_URL.'/events/view/'.$eventId,
+            imageUrl: $image !== '' ? self::BASE_URL.'/img/events/'.rawurlencode($image) : null,
+            price: $this->price($event),
+            externalId: 'auf_schluer:t'.$timeId,
+            raw: ['time' => $timeId, 'event' => $eventId, 'license' => self::str($event['license'] ?? null)],
+            categorySlugs: $this->categories($event),
+            imageCredit: $image !== '' ? $this->imageCredit($event) : null,
         );
     }
 
+    /** @param array<string, mixed> $event */
+    private function description(array $event): ?string
+    {
+        $parts = array_filter([
+            self::str($event['subtitle'] ?? null),
+            trim((string) preg_replace('/\R{3,}/', "\n\n", str_replace("\r\n", "\n", self::rawStr($event['description'] ?? null)))),
+        ], static fn (string $part) => $part !== '');
+
+        return $parts === [] ? null : implode("\n\n", $parts);
+    }
+
     /**
-     * Parses the `.g-date` block. Start always carries a full datetime stamp;
-     * the optional end may carry only a time (same calendar day) in which case
-     * we inherit the start date.
+     * The location is often only a district ("Innenstadt"); the address line
+     * then names the actual place.
      *
-     * @return array{0: ?\DateTimeImmutable, 1: ?\DateTimeImmutable}
+     * @param array<string, mixed> $event
      */
-    private function parseTimes(Crawler $row): array
+    private function locationText(array $event, string $venue): ?string
     {
-        $times = $row->filter('div.g-date time');
-        if ($times->count() === 0) {
-            return [null, null];
+        $address = self::str($event['address_addition'] ?? null);
+        if ($address !== '') {
+            return mb_substr($address, 0, 255);
         }
 
-        $tz = new \DateTimeZone('Europe/Berlin');
-        $start = $this->parseTimeNode($times->first(), null, $tz);
-        if ($start === null) {
-            return [null, null];
-        }
+        $parts = array_filter([$venue, self::str($event['sublocation'] ?? null)], static fn (string $part) => $part !== '');
 
-        $end = null;
-        if ($times->count() > 1) {
-            $end = $this->parseTimeNode($times->eq(1), $start, $tz);
-        }
-
-        return [$start, $end];
+        return $parts === [] ? null : implode(', ', $parts);
     }
 
-    private function parseTimeNode(Crawler $node, ?\DateTimeImmutable $fallbackDate, \DateTimeZone $tz): ?\DateTimeImmutable
+    /** @param array<string, mixed> $event */
+    private function price(array $event): ?string
     {
-        $datetime = trim((string) $node->attr('datetime'));
-
-        // Full stamp: "2026-05-29 14:30:00".
-        if (preg_match('/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/', $datetime, $m)) {
-            return \DateTimeImmutable::createFromFormat('Y-m-d H:i', $m[1].' '.$m[2], $tz) ?: null;
+        $price = self::str($event['eventprice'] ?? null);
+        if ($price !== '') {
+            return $price;
         }
 
-        // Time-only end on the same day (the datetime attr may be absent there);
-        // fall back to the visible "HH:MM" combined with the start date.
-        if ($fallbackDate !== null) {
-            $timeText = $this->firstText($node, 'span.time');
-            if ($timeText === '') {
-                $timeText = $this->text($node->text(''));
-            }
-            if (preg_match('/(\d{1,2}):(\d{2})/', $timeText, $m)) {
-                return $fallbackDate->setTime((int) $m[1], (int) $m[2]);
+        return ($event['is_gratis'] ?? false) === true ? 'Eintritt frei' : null;
+    }
+
+    /**
+     * @param array<string, mixed> $event
+     *
+     * @return list<string>
+     */
+    private function categories(array $event): array
+    {
+        $slugs = [];
+        foreach (\is_array($event['Category'] ?? null) ? $event['Category'] : [] as $category) {
+            $slug = self::CATEGORY_MAP[mb_strtolower(self::str($category['name'] ?? null))] ?? null;
+            if ($slug !== null) {
+                $slugs[] = $slug;
             }
         }
+        // "Sonstiges" is the calendar's default tick; it says nothing next to
+        // a real category.
+        $specific = array_values(array_unique(array_filter($slugs, static fn (string $slug) => $slug !== 'sonstiges')));
 
-        return null;
+        return $specific !== [] ? $specific : array_values(array_unique($slugs));
     }
 
-    private function mapCategory(Crawler $row): ?string
+    /**
+     * "© Jane Doe (CC BY-SA 4.0)": the caption as entered plus the licence.
+     * Null when the calendar states neither; the source is credited then.
+     *
+     * @param array<string, mixed> $event
+     */
+    private function imageCredit(array $event): ?string
     {
-        foreach ($row->filter('div.event-tags a span') as $span) {
-            $label = mb_strtolower(trim((new Crawler($span))->text('')));
-            if (isset(self::CATEGORY_MAP[$label])) {
-                return self::CATEGORY_MAP[$label];
-            }
+        $caption = trim((string) preg_replace('/^(bild|foto)\s*:\s*/iu', '', self::str($event['caption'] ?? null)));
+        // Some entries carry a contact address where the credit belongs.
+        if (filter_var($caption, \FILTER_VALIDATE_EMAIL) !== false) {
+            $caption = '';
         }
+        // "CC_BY-SA_4.0" → "CC BY-SA 4.0"
+        $license = str_replace('_', ' ', self::str($event['license'] ?? null));
 
-        return null;
-    }
-
-    /** Per-row thumbnail, hotlinked as an absolute URL (never downloaded). */
-    private function extractImageUrl(Crawler $row): ?string
-    {
-        $img = $row->filter('div.g-thumb a.list-thumb img');
-        if ($img->count() === 0) {
+        if ($caption === '' && $license === '') {
             return null;
         }
-
-        $src = trim((string) $img->first()->attr('src'));
-        if ($src === '') {
-            return null;
+        if ($license === '') {
+            return $caption;
         }
 
-        return $this->absoluteUrl($src);
+        return sprintf('%s (%s)', $caption !== '' ? $caption : 'veranstaltungen-gt.de', $license);
     }
 
-    private function extractEventId(string $href): ?string
+    private static function date(mixed $value, \DateTimeZone $tz): ?\DateTimeImmutable
     {
-        if (preg_match('#/events/view/(\d+)#', $href, $m)) {
-            return 'auf_schluer:'.$m[1];
-        }
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', self::str($value), $tz);
 
-        return null;
+        return $date ?: null;
     }
 
-    private function absoluteUrl(string $href): ?string
+    /** Single-line text: whitespace collapsed, trimmed. */
+    private static function str(mixed $value): string
     {
-        if ($href === '') {
-            return null;
-        }
-        if (str_starts_with($href, 'http://') || str_starts_with($href, 'https://')) {
-            return $href;
-        }
-
-        return self::BASE_URL.'/'.ltrim($href, '/');
+        return trim((string) preg_replace('/\s+/u', ' ', self::rawStr($value)));
     }
 
-    /** Safe text of the first match for a selector, or '' if absent. */
-    private function firstText(Crawler $crawler, string $selector): string
+    private static function rawStr(mixed $value): string
     {
-        $node = $crawler->filter($selector);
-
-        return $node->count() > 0 ? $this->text($node->first()->text('')) : '';
-    }
-
-    private function text(string $value): string
-    {
-        return trim(preg_replace('/\s+/', ' ', $value) ?? $value);
+        return \is_string($value) || \is_int($value) ? (string) $value : '';
     }
 }

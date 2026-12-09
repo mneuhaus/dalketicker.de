@@ -36,6 +36,8 @@ final class ImportedEvent
         // kids' film is ['kino'] + ['familie']). Merged via allCategorySlugs().
         /** @var list<string> */
         public array $categorySlugs = [],
+        // Author and licence of the image, where the source states them.
+        public ?string $imageCredit = null,
     ) {
         $this->title = trim($title);
     }
@@ -113,6 +115,9 @@ final class ImportedEvent
             implode(',', $this->allCategorySlugs()),
             $this->isCourse ? '1' : '0',
             (string) $this->bookingStatus?->value,
+            // Appended only when set, so the hashes of all sources without
+            // credits stay what they were.
+            ...($this->imageCredit !== null ? [$this->imageCredit] : []),
         ]));
     }
 

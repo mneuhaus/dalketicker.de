@@ -175,6 +175,16 @@ class Source
         return $this->factsOnly;
     }
 
+    /**
+     * A calendar that re-lists other organizers' events. Every facts-only
+     * source is one; a source we may show in full can still be one (config
+     * "aggregator"), and then ranks behind the organizer's own feed in dedup.
+     */
+    public function isAggregator(): bool
+    {
+        return $this->factsOnly || ($this->config['aggregator'] ?? false) === true;
+    }
+
     public function setFactsOnly(bool $factsOnly): static
     {
         $this->factsOnly = $factsOnly;

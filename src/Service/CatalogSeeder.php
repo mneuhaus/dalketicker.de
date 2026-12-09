@@ -33,7 +33,7 @@ final class CatalogSeeder
      * description text or images. {@see Source::isFactsOnly()}.
      */
     private const FACTS_ONLY_SOURCES = [
-        'auf_schluer', 'radio_gt', 'erfolgskreis_gt', 'marktcom', 'flowl',
+        'radio_gt', 'erfolgskreis_gt', 'marktcom', 'flowl',
         // Pool fed by many independent parishes, not one organizer's own site.
         'ekvw_gt',
         'paderborner_land_events', 'teutoburgerwald_events', 'teutoburgerwald_minden_luebbecke_events', 'westliches_weserbergland_events',
@@ -447,6 +447,10 @@ final class CatalogSeeder
         $out['farmhouse_jazzclub'][7] = ['venue' => 'Farmhouse Jazzclub', 'category' => 'musik'];
         // 19032 = Kirchenkreis Gütersloh; 4 = "Konzerte / Theater / Musik".
         $out['ekvw_gt'][7] = ['region' => 19032, 'eventTypes' => [4]];
+        // Gütersloh Marketing allowed texts and images (mail of 2026-12-09), so
+        // this is no facts-only source. It still re-lists theatre, library and
+        // VHS dates, whose own feeds stay the canonical entry.
+        $out['auf_schluer'][7] = ['aggregator' => true];
 
         // [key => [name, type, url, importer, city, optional config]]
         $paderbornCatalog = [

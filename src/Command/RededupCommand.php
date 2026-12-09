@@ -126,7 +126,8 @@ final class RededupCommand extends Command
                     // publish — otherwise an unapproved source's image would go
                     // live under an approved winner.
                     if ($winner->getImageUrl() === null && $loser->canShowImage() && !$winner->isFieldLocked('imageUrl')) {
-                        $winner->setImageUrl($loser->getImageUrl());
+                        // The credit travels with the image it belongs to.
+                        $winner->setImageUrl($loser->getImageUrl())->setImageCredit($loser->getImageCreditLine());
                     }
                     if (($winner->getDescription() === null || $winner->getDescription() === '') && (string) $loser->getDescription() !== '' && !$winner->isFieldLocked('description')) {
                         $winner->setDescription($loser->getDescription());
@@ -359,10 +360,10 @@ final class RededupCommand extends Command
             <=> [$b->getSource()->isEnabled() ? 0 : 1, $this->tier($b), $this->richness($b) * -1, $b->getId()];
     }
 
-    /** Facts-only sources are the third-party aggregators ({@see Source::isFactsOnly()}). */
+    /** An organizer's own feed beats a calendar that re-lists it ({@see Source::isAggregator()}). */
     private function tier(Event $e): int
     {
-        return $e->getSource()->isFactsOnly() ? 1 : 0;
+        return $e->getSource()->isAggregator() ? 1 : 0;
     }
 
     private function richness(Event $e): int

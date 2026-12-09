@@ -17,10 +17,11 @@
                              class="surprise-card rounded-2xl border border-black/5 bg-white shadow-sm overflow-hidden">
                         {% if event.canShowImage %}
                             <div class="bg-black/[0.03] flex items-center justify-center">
-                                <img data-fitcap src="{{ path('image_proxy', {id: event.id}) }}" alt="Bild: {{ event.source.name }}" loading="lazy" class="fitcap">
+                                <img data-fitcap src="{{ path('image_proxy', {id: event.id}) }}" alt="Bild: {{ event.imageCreditLine }}" loading="lazy" class="fitcap">
                             </div>
                             <p class="px-5 pt-2 text-xs text-ink/40">
                                 Bild:
+                                {% if event.imageCredit %}{{ event.imageCredit }}, via{% endif %}
                                 {% if event.sourceUrl matches '#^https?://#' %}
                                     <a href="{{ event.sourceUrl }}" target="_blank" rel="noopener" class="hover:text-ink/60 hover:underline">{{ event.source.name }}</a>
                                 {% else %}
