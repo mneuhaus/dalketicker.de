@@ -21,6 +21,9 @@ x-app-environment: &app-environment
   DEFAULT_URI: https://dalketicker.de
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
+  # Where the daily source check reports problems (ntfy topic or any
+  # endpoint taking a text body); empty = report to the log only.
+  ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
 
 services:
   app:

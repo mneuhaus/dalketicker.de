@@ -41,10 +41,11 @@ final class PageController extends AbstractController
     public function quellen(SourceRepository $sources): Response
     {
         $region = $this->regions->current();
-        // List the real aggregated sources (skip internal/demo + empty URLs).
+        // Only what is actually read: a source that was switched off (not
+        // built yet, or removed at its operator's request) is not a source.
         $list = array_filter(
             $sources->findForRegion($region),
-            static fn ($s) => $s->getKey() !== 'demo',
+            static fn ($s) => $s->isEnabled() && $s->getKey() !== 'demo',
         );
 
         return $this->render('page/quellen.html.twig', ['sources' => $list]);

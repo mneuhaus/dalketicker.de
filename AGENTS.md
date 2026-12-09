@@ -70,6 +70,12 @@ Off-Host-Kopie der Backups: `make deploy/backup/pull` holt das Backup-Volume
   `claude-sonnet-5-5`). Ohne Key überspringen die Pässe sich selbst, das
   Kontaktformular lässt dann alles durch. Tests laufen über
   `tests/Ai/FakeClaude.php` ohne Netz.
+- **Quellen-Check:** Täglich 07:30 prüft `dalketicker:health --notify`, ob eine
+  aktive Quelle fehlschlägt, nicht mehr läuft oder seit drei Tagen nichts
+  liefert, obwohl noch Termine von ihr anstehen (`App\Service\SourceHealth`).
+  Mit `ALERT_WEBHOOK_URL` in der Server-`.env` geht die Liste als Text an diese
+  Adresse, aber nur wenn sie sich geändert hat. Ohne die Variable steht das
+  Ergebnis nur im Scheduler-Log.
 - **DB-Backup:** Sidecar `db-backup` (`docker/backup.sh`) zieht täglich gegen
   03:00 einen `pg_dump -Fc` ins Volume `dalketicker-db-backups`, Aufbewahrung
   14 Tage. Manuell: `make deploy/backup`. Restore via `pg_restore`.

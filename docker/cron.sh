@@ -89,6 +89,7 @@ while true; do
     daily categorize-ai 0345 dalketicker:categorize-ai --apply
     daily summarize-ai  0415 dalketicker:summarize-ai --apply
     daily rededup       0445 dalketicker:rededup
+    daily health        0730 dalketicker:health --notify
 
     # Sundays: drop events their source no longer lists.
     if [ "$(date +%u)" = "7" ]; then
