@@ -199,24 +199,6 @@ parameters:
 			path: src/Importer/KuferHtmlImporter.php
 
 		-
-			message: '#^Method App\\Importer\\MuseumPabImporter\:\:mapCategory\(\) never returns null so it can be removed from the return type\.$#'
-			identifier: return.unusedType
-			count: 1
-			path: src/Importer/MuseumPabImporter.php
-
-		-
-			message: '#^Parameter \#1 \$node of method App\\Importer\\MuseumPabImporter\:\:parseParagraph\(\) expects DOMElement, DOMNode given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Importer/MuseumPabImporter.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between decimal\-int\-string&non\-falsy\-string and '''' will always evaluate to true\.$#'
-			identifier: notIdentical.alwaysTrue
-			count: 1
-			path: src/Importer/MuseumPabImporter.php
-
-		-
 			message: '#^Method App\\Importer\\OwlArenaImporter\:\:mapCategory\(\) never returns null so it can be removed from the return type\.$#'
 			identifier: return.unusedType
 			count: 1
@@ -275,12 +257,6 @@ parameters:
 			identifier: return.unusedType
 			count: 1
 			path: src/Importer/StadtVerlImporter.php
-
-		-
-			message: '#^Method App\\Importer\\StadtbibRietbergImporter\:\:locationText\(\) never returns null so it can be removed from the return type\.$#'
-			identifier: return.unusedType
-			count: 1
-			path: src/Importer/StadtbibRietbergImporter.php
 
 		-
 			message: '#^Offset 1 on array\{non\-falsy\-string, '''', '''', '''', '''', decimal\-int\-string\}\|array\{non\-falsy\-string, '''', '''', decimal\-int\-string, decimal\-int\-string\}\|array\{non\-falsy\-string, decimal\-int\-string, decimal\-int\-string&non\-falsy\-string\} on left side of \?\? always exists and is not nullable\.$#'

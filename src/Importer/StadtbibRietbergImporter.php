@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Importer;
 
 use App\Entity\Source;
+use App\Enum\BookingStatus;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -12,28 +13,44 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 /**
  * Bespoke HTML scraper for events at the Stadtbibliothek Rietberg.
  *
- * The town of Rietberg runs a TYPO3 site with the "cyteventcalendar"
- * (Cyberhouse) extension. There is no ICS/RSS/JSON-LD feed and no
- * destination.one/Tribe API. The location detail page for the library only
- * renders its address (no event list), and the library is omitted from the
- * location filter while it has no upcoming events.
+ * The library does not enter its events (Lesewiese, Bilderbuchkino,
+ * Mitmachsamstag, readings) into the town's event calendar on rietberg.de; its
+ * own page links to the town's instance of the state participation portal
+ * "Beteiligung NRW" instead, where they are listed and booked. There is no
+ * ICS/RSS/JSON-LD feed, so the server-rendered list is read:
  *
- * The reliable target is the central, server-rendered overview page, which
- * carries rich schema.org microdata. We walk all pages by following the
- * pagination anchors (each link carries its own &cHash that must be reused
- * verbatim — a constructed/missing cHash returns the default/empty result),
- * parse every list item, and keep only those whose location name equals
- * "Stadtbibliothek Rietberg".
+ *   .ui-datalist-content
+ *     .nbp-teaser                              one per event
+ *       .nbp-teaser-title a                    title, href /portal/rietberg/beteiligung/themen/<id>
+ *       .nbp-teaser-text                       short text
+ *       .nbp-statistik--laufzeit               "DD.MM.YYYY HH:MM Uhr"
+ *       .nbp-statistik--teilnehmer             "Warteliste" / "6 freie Plätze"
+ *       .nbp-teaser-image img                  teaser image
+ *     .ui-datalist-empty-message               instead of teasers when nothing is listed
+ *
+ * The list is filtered by topic and format, not by venue, so every event's
+ * detail page is read as well. Its `.nbp-va-list--item` rows carry the venue
+ * ("Veranstaltungsort") and the full time span ("Veranstaltungstermin"); only
+ * events held at the library are kept.
+ *
+ * Only the first list page (10 events, in calendar order) is read: further
+ * pages need a stateful form post. The list moves up as events pass, so later
+ * ones are picked up by the following runs.
+ *
+ * A list without its container, teasers that cannot be read, or detail pages
+ * that all fail count as a failure. The explicit empty-list marker, or a list
+ * whose events all take place elsewhere, is a valid "no events".
  */
 #[AutoconfigureTag('app.source_importer')]
 final class StadtbibRietbergImporter implements SourceImporter
 {
-    private const BASE = 'https://www.rietberg.de';
-    private const OVERVIEW = self::BASE.'/tourismus/freizeitangebote/veranstaltungen/uebersicht.html';
+    private const HOST = 'beteiligung.nrw.de';
+    private const BASE = 'https://'.self::HOST;
+    private const DEFAULT_LIST = self::BASE.'/portal/rietberg/beteiligung/themen?thema=7&format=Veranstaltung&sortierung=KALENDARISCH';
     private const USER_AGENT = 'Dalketicker/1.0 (+https://dalketicker.de)';
     private const VENUE = 'Stadtbibliothek Rietberg';
-    private const MAX_PAGES = 30;
-    private const MAX_EVENTS = 200;
+    private const MAX_EVENTS = 30;
+    private const MAX_DESCRIPTION = 500;
 
     public function __construct(private readonly HttpClientInterface $http)
     {
@@ -46,210 +63,200 @@ final class StadtbibRietbergImporter implements SourceImporter
 
     public function import(Source $source): iterable
     {
-        $config = $source->getConfig();
+        $city = $source->getConfig()['city'] ?? 'Rietberg';
         $tz = new \DateTimeZone('Europe/Berlin');
-        $city = $config['city'] ?? 'Rietberg';
+        $listUrl = $this->listUrl($source);
 
-        $pageUrl = self::OVERVIEW;
-        $visited = [];
-        $seen = [];
-        $count = 0;
-
-        for ($p = 0; $p < self::MAX_PAGES; ++$p) {
-            if ($pageUrl === null || isset($visited[$pageUrl])) {
-                break;
-            }
-            $visited[$pageUrl] = true;
-
-            // The first page is the primary fetch: a dead source must surface as
-            // a failed run. Pagination is best-effort, so later pages tolerate a
-            // broken fetch and simply stop.
-            $html = $p === 0 ? $this->fetch($pageUrl) : $this->tryFetch($pageUrl);
-            if ($html === null) {
-                break;
-            }
-            $crawler = new Crawler($html, $pageUrl);
-
-            foreach ($crawler->filter('li.cyt-eventcalendar-list-item') as $node) {
-                if ($count >= self::MAX_EVENTS) {
-                    return;
-                }
-                $item = new Crawler($node);
-
-                $venue = $this->text($item, '.cyt-eventcalendar-list-item-location span[itemprop="name"]');
-                if ($venue === null || $this->normalize($venue) !== $this->normalize(self::VENUE)) {
-                    continue;
-                }
-
-                $titleLink = $item->filter('.cyt-eventcalendar-list-item-title a');
-                if ($titleLink->count() === 0) {
-                    continue;
-                }
-                $title = trim($titleLink->first()->text(''));
-                $href = $titleLink->first()->attr('href');
-                if ($title === '' || !is_string($href) || $href === '') {
-                    continue;
-                }
-                $detailUrl = $this->absolute($href);
-
-                $start = $this->startDate($item, $tz);
-                if ($start === null) {
-                    continue;
-                }
-
-                $dedup = $detailUrl.'|'.$start->format('Y-m-d H:i');
-                if (isset($seen[$dedup])) {
-                    continue;
-                }
-                $seen[$dedup] = true;
-                ++$count;
-
-                // 01:00 is the TZ artifact the calendar emits for all-day items.
-                $allDay = $start->format('H:i') === '01:00';
-
-                $category = $this->text($item, '.cyt-eventcalendar-list-item-category span');
-
-                yield new ImportedEvent(
-                    title: $title,
-                    startsAt: $start,
-                    allDay: $allDay,
-                    venueName: self::VENUE,
-                    city: $city,
-                    locationText: $this->locationText($item),
-                    categorySlug: $this->mapCategory($category, $title),
-                    sourceUrl: $detailUrl,
-                    imageUrl: $this->image($item),
-                    externalId: 'stadtbib_rietberg:'.$this->idFromUrl($detailUrl).':'.$start->format('Y-m-d-Hi'),
-                    raw: array_filter([
-                        'category' => $category,
-                        'venue' => $venue,
-                        'href' => $href,
-                    ], static fn ($v) => $v !== null && $v !== ''),
-                );
-            }
-
-            $pageUrl = $this->nextPageUrl($crawler, array_keys($visited));
+        $crawler = new Crawler($this->fetch($listUrl));
+        $list = $crawler->filter('.ui-datalist-content');
+        if ($list->count() === 0) {
+            throw new \RuntimeException(sprintf('%s has no event list (markup changed?).', $listUrl));
         }
+
+        $teasers = $list->filter('.nbp-teaser');
+        if ($teasers->count() === 0) {
+            if ($list->filter('.ui-datalist-empty-message')->count() > 0) {
+                return [];
+            }
+            throw new \RuntimeException(sprintf('%s has neither events nor the empty-list marker (markup changed?).', $listUrl));
+        }
+
+        $listed = [];
+        foreach ($teasers as $node) {
+            $teaser = $this->parseTeaser(new Crawler($node), $tz);
+            if ($teaser !== null && count($listed) < self::MAX_EVENTS) {
+                $listed[$teaser['id'].'|'.$teaser['start']->format('Y-m-d H:i')] ??= $teaser;
+            }
+        }
+        if ($listed === []) {
+            throw new \RuntimeException(sprintf('%s lists %d events, none of them readable (markup changed?).', $listUrl, $teasers->count()));
+        }
+
+        $events = [];
+        $readableDetails = 0;
+        foreach ($listed as $teaser) {
+            $detail = $this->detail($teaser['url']);
+            if ($detail === null) {
+                continue;
+            }
+            ++$readableDetails;
+            if (!str_contains(ImportedEvent::normalize($detail['location']), ImportedEvent::normalize('Stadtbibliothek'))) {
+                continue;
+            }
+
+            $end = $this->endTime($detail['when'], $teaser['start']);
+            $events[] = new ImportedEvent(
+                title: $teaser['title'],
+                startsAt: $teaser['start'],
+                endsAt: $end,
+                allDay: false,
+                description: $teaser['description'],
+                venueName: self::VENUE,
+                city: $city,
+                locationText: $detail['location'],
+                categorySlug: $this->mapCategory($teaser['title']),
+                sourceUrl: $teaser['url'],
+                imageUrl: $teaser['image'],
+                externalId: 'stadtbib_rietberg:'.$teaser['id'].':'.$teaser['start']->format('Y-m-d-Hi'),
+                raw: array_filter([
+                    'booking' => $teaser['booking'],
+                    'when' => $detail['when'],
+                ], static fn ($v) => $v !== null && $v !== ''),
+                bookingStatus: BookingStatus::fromText($teaser['booking']),
+                imageCredit: $detail['imageCredit'],
+            );
+        }
+        if ($readableDetails === 0) {
+            throw new \RuntimeException(sprintf('%s lists %d events, but no detail page was readable (markup changed?).', $listUrl, count($listed)));
+        }
+
+        return $events;
+    }
+
+    /** The configured list, as long as it points at the portal; else the default. */
+    private function listUrl(Source $source): string
+    {
+        $url = (string) $source->getUrl();
+
+        return parse_url($url, PHP_URL_HOST) === self::HOST ? $url : self::DEFAULT_LIST;
     }
 
     /**
-     * Find the next pagination anchor we have not visited yet. Each anchor
-     * carries its own cHash, so we follow it verbatim rather than building URLs.
-     *
-     * @param list<string> $visited
+     * @return array{id: string, url: string, title: string, start: \DateTimeImmutable, description: ?string, image: ?string, booking: ?string}|null
      */
-    private function nextPageUrl(Crawler $crawler, array $visited): ?string
+    private function parseTeaser(Crawler $teaser, \DateTimeZone $tz): ?array
     {
-        $anchors = $crawler->filter('.cyt-eventcalendar-pagination a[data-page]');
-        $best = null;
-        $bestPage = PHP_INT_MAX;
-        $visitedSet = array_flip($visited);
-
-        foreach ($anchors as $a) {
-            $node = new Crawler($a);
-            $href = $node->attr('href');
-            $page = (int) ($node->attr('data-page') ?? 0);
-            if (!is_string($href) || $href === '' || $page < 1) {
-                continue;
-            }
-            $url = $this->absolute($href);
-            if (isset($visitedSet[$url])) {
-                continue;
-            }
-            if ($page < $bestPage) {
-                $bestPage = $page;
-                $best = $url;
-            }
-        }
-
-        return $best;
-    }
-
-    private function startDate(Crawler $item, \DateTimeZone $tz): ?\DateTimeImmutable
-    {
-        $node = $item->filter('.cyt-eventcalendar-list-item-startdate');
-        if ($node->count() === 0) {
+        $link = $teaser->filter('.nbp-teaser-title a');
+        if ($link->count() === 0) {
             return null;
         }
-        $content = $node->first()->attr('content');
-        if (is_string($content) && trim($content) !== '') {
-            // ISO like 2026-05-31T11:00
-            $date = \DateTimeImmutable::createFromFormat('Y-m-d\TH:i', trim($content), $tz)
-                ?: \DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s', trim($content), $tz);
-            if ($date instanceof \DateTimeImmutable) {
-                return $date;
-            }
-        }
-
-        // Fallback: visible dd.mm.yyyy text.
-        $text = trim($node->first()->text(''));
-        if (preg_match('/(\d{2})\.(\d{2})\.(\d{4})/', $text, $m)) {
-            return SafeDate::create((int) $m[3], (int) $m[2], (int) $m[1], 0, 0, $tz);
-        }
-
-        return null;
-    }
-
-    private function locationText(Crawler $item): ?string
-    {
-        $block = $item->filter('.cyt-eventcalendar-list-item-location');
-        if ($block->count() === 0) {
-            return self::VENUE;
-        }
-        $street = $this->text($block, 'span[itemprop="streetAddress"]');
-        $zip = $this->text($block, 'span[itemprop="postalCode"]');
-        $cityName = $this->text($block, 'span[itemprop="addressLocality"]');
-
-        $parts = array_filter([
-            self::VENUE,
-            $street,
-            trim(($zip ?? '').' '.($cityName ?? '')),
-        ], static fn ($v) => $v !== null && trim((string) $v) !== '');
-
-        return $parts !== [] ? implode(', ', $parts) : self::VENUE;
-    }
-
-    private function image(Crawler $item): ?string
-    {
-        $img = $item->filter('.cyt-eventcalendar-list-item-image img[itemprop="image"]');
-        if ($img->count() > 0) {
-            $src = $img->first()->attr('src');
-            if (is_string($src) && trim($src) !== '') {
-                return $this->absolute(trim($src));
-            }
-        }
-
-        // Fallback: background-image url(...) on the image div.
-        $div = $item->filter('.cyt-eventcalendar-list-item-image');
-        if ($div->count() > 0) {
-            $style = $div->first()->attr('style') ?? '';
-            if (preg_match('/url\(([^)]+)\)/', $style, $m)) {
-                $url = trim($m[1], " '\"");
-                if ($url !== '') {
-                    return $this->absolute($url);
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private function mapCategory(?string $category, string $title): ?string
-    {
-        $haystack = mb_strtolower(($category ?? '').' '.$title);
-        if (trim($haystack) === '') {
+        $title = $this->clean($link->first()->text(''));
+        $href = (string) $link->first()->attr('href');
+        if ($title === '' || preg_match('#/themen/(\d+)#', $href, $id) !== 1) {
             return null;
         }
 
+        $when = $this->text($teaser, '.nbp-statistik--laufzeit') ?? '';
+        if (preg_match('/(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})/', $when, $m) !== 1) {
+            return null;
+        }
+        $start = SafeDate::create((int) $m[3], (int) $m[2], (int) $m[1], (int) $m[4], (int) $m[5], $tz);
+        if ($start === null) {
+            return null;
+        }
+
+        $image = $teaser->filter('.nbp-teaser-image img');
+        $src = $image->count() > 0 ? trim((string) $image->first()->attr('src')) : '';
+        $description = $this->text($teaser, '.nbp-teaser-text');
+        if ($description !== null && mb_strlen($description) > self::MAX_DESCRIPTION) {
+            $description = mb_substr($description, 0, self::MAX_DESCRIPTION - 3).'...';
+        }
+        $booking = $this->text($teaser, '.nbp-statistik--teilnehmer');
+
+        return [
+            'id' => $id[1],
+            'url' => $this->absolute($href),
+            'title' => $title,
+            'start' => $start,
+            'description' => $description,
+            'image' => $src !== '' ? $this->absolute($src) : null,
+            // The label is for screen readers only ("Buchungsstatus Warteliste").
+            'booking' => $booking !== null ? trim(preg_replace('/^Buchungsstatus\s*/u', '', $booking) ?? $booking) : null,
+        ];
+    }
+
+    /**
+     * Venue line and time span of a detail page; null when the page cannot be
+     * fetched or has no venue row.
+     *
+     * @return array{location: string, when: ?string, imageCredit: ?string}|null
+     */
+    private function detail(string $url): ?array
+    {
+        try {
+            $crawler = new Crawler($this->fetch($url));
+        } catch (\RuntimeException) {
+            return null;
+        }
+
+        $rows = [];
+        foreach ($crawler->filter('.nbp-va-list--item') as $node) {
+            $row = new Crawler($node);
+            $key = $this->text($row, '.nbp-va-list--key');
+            $value = $row->filter('.nbp-va-list--value');
+            if ($key !== null && $value->count() > 0) {
+                $rows[$key] ??= $value->first();
+            }
+        }
+        if (!isset($rows['Veranstaltungsort'])) {
+            return null;
+        }
+
+        return [
+            'location' => $this->location($rows['Veranstaltungsort']),
+            'when' => isset($rows['Veranstaltungstermin']) ? $this->clean($rows['Veranstaltungstermin']->text('')) : null,
+            'imageCredit' => $this->text($crawler, '.nbp-media-caption'),
+        ];
+    }
+
+    /** "ROOM/VENUE" plus the address block below it, joined with a comma. */
+    private function location(Crawler $value): string
+    {
+        $parts = [];
+        foreach ($value->getNode(0)->childNodes ?? [] as $child) {
+            $text = $this->clean($child->textContent ?? '');
+            if ($text !== '') {
+                $parts[] = $text;
+            }
+        }
+
+        return implode(', ', $parts);
+    }
+
+    /** "Samstag 19.12.2026 11:15 - 12:00 Uhr": the end on the day of the start. */
+    private function endTime(?string $when, \DateTimeImmutable $start): ?\DateTimeImmutable
+    {
+        if ($when === null || preg_match('/\d{1,2}:\d{2}\s*[–—-]\s*(\d{1,2}):(\d{2})/u', $when, $m) !== 1) {
+            return null;
+        }
+        $end = SafeDate::create((int) $start->format('Y'), (int) $start->format('n'), (int) $start->format('j'), (int) $m[1], (int) $m[2], $start->getTimezone());
+
+        return $end !== null && $end > $start ? $end : null;
+    }
+
+    private function mapCategory(string $title): ?string
+    {
+        $haystack = mb_strtolower($title);
+
+        // Children's formats first: a storytelling theatre for four-year-olds
+        // is a family event, not a stage production.
         $map = [
+            'familie' => ['kinder', 'familie', 'jugend', 'bilderbuch', 'kamishibai', 'basteln', 'lesewiese', 'mitmach'],
             'musik' => ['konzert', 'musik', 'chor', 'band', 'jazz'],
-            'buehne' => ['theater', 'kabarett', 'comedy', 'lesung', 'autorenlesung', 'vorlesen', 'erzähl', 'bühne'],
+            'buehne' => ['theater', 'kabarett', 'comedy', 'lesung', 'vorlesen', 'erzähl', 'bühne'],
             'kunst' => ['ausstellung', 'kunst', 'vernissage'],
-            'familie' => ['kinder', 'familie', 'jugend', 'bilderbuch', 'kamishibai', 'basteln'],
-            'genuss' => ['kulinarisch', 'wein', 'kochen', 'genuss', 'kaffee'],
-            'markt' => ['markt', 'flohmarkt', 'basar', 'trödel'],
-            'sport' => ['sport', 'lauf', 'turnier', 'fitness'],
-            'bildung' => ['vortrag', 'seminar', 'workshop', 'kurs', 'führung', 'fuehrung', 'info', 'bildung', 'lesekreis', 'sprechstunde', 'beratung'],
+            'markt' => ['flohmarkt', 'basar', 'trödel', 'markt'],
+            'bildung' => ['vortrag', 'seminar', 'workshop', 'kurs', 'führung', 'lesekreis', 'sprechstunde', 'beratung'],
         ];
 
         foreach ($map as $slug => $keywords) {
@@ -283,34 +290,14 @@ final class StadtbibRietbergImporter implements SourceImporter
         return $content;
     }
 
-    /** Tolerant variant for pagination: a broken next page must not kill the run. */
-    private function tryFetch(string $url): ?string
-    {
-        try {
-            return $this->fetch($url);
-        } catch (\RuntimeException) {
-            return null;
-        }
-    }
-
     private function absolute(string $href): string
     {
         $href = html_entity_decode($href, ENT_QUOTES | ENT_HTML5);
         if (str_starts_with($href, 'http://') || str_starts_with($href, 'https://')) {
             return $href;
         }
-        if (str_starts_with($href, '/')) {
-            return self::BASE.$href;
-        }
 
         return self::BASE.'/'.ltrim($href, '/');
-    }
-
-    private function idFromUrl(string $url): string
-    {
-        $path = (string) parse_url($url, PHP_URL_PATH);
-
-        return basename($path, '.html');
     }
 
     private function text(Crawler $scope, string $selector): ?string
@@ -319,13 +306,15 @@ final class StadtbibRietbergImporter implements SourceImporter
         if ($nodes->count() === 0) {
             return null;
         }
-        $text = trim(preg_replace('/\s+/', ' ', $nodes->first()->text('')) ?? '');
+        $text = $this->clean($nodes->first()->text(''));
 
         return $text !== '' ? $text : null;
     }
 
-    private function normalize(string $value): string
+    private function clean(string $value): string
     {
-        return preg_replace('/[^a-z0-9]+/', '', mb_strtolower(trim($value))) ?? '';
+        $value = str_replace("\u{00a0}", ' ', $value);
+
+        return trim(preg_replace('/\s+/', ' ', $value) ?? $value);
     }
 }

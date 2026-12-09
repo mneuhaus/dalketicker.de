@@ -12,27 +12,40 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 /**
  * Bespoke importer for the Stadthalle Gütersloh (TYPO3 "events" extension).
  *
- * The site exposes no ICS/RSS/JSON-LD. The full programme is reached via an
- * AJAX list endpoint (controller=AjaxEvent) that returns JSON of the form
- * {"html":"<fragment>","debug":{"showingDates":N,"moreDates":N}}. The fragment
- * uses div.teaser blocks but its dates lack the year ("21. Okt"). Each fragment
- * embeds a "Mehr Termine" button (#moreRequestButton) carrying a fresh,
- * parameter-bound cHash for the next page, which is how we paginate.
+ * The site exposes no ICS/RSS/JSON-LD. The full programme is one unpaginated
+ * list at /erleben/programm/; the home page only teases the next handful of
+ * dates and links to that list ("Zum gesamten Programm"). Until the relaunch
+ * the home page carried an AJAX "Mehr Termine" chain instead, which is gone.
+ *
+ * Each list row is a `div.teaser` with (same theme as theater-gt.de):
+ *   - `.teaser-detail-date .date` with "Donnerstag, 21. Januar" (no year; a
+ *     date range adds a second `.date` for the last day),
+ *   - `.event-time` with "20.00", `.event-locations` with the room,
+ *   - `.teaser-detail h2` with the title, wrapped in `/veranstaltung/<slug>/`.
+ * A series shows up as one teaser per date, all pointing at the same slug.
  *
  * For accurate data we visit each /veranstaltung/<slug> detail page, which
  * carries the full date ("21. Oktober 2026"), time ("20.00 Uhr"), room, price,
- * organizer and a per-occurrence list (div.event-date-block) for series.
+ * organizer and a per-occurrence list (div.event-date-block) for series. The
+ * list teasers only serve as a fallback when a detail page cannot be read.
  *
  * The per-event hero image is taken from the detail page's og:image meta tag
  * (already loaded while parsing, so no extra requests) and hotlinked as-is.
  * sourceUrl always points at the detail page.
+ *
+ * A list without a single readable event is treated as a failure, so a markup
+ * change surfaces as a failed run instead of "OK, 0 gesehen".
  */
 #[AutoconfigureTag('app.source_importer')]
 final class StadthalleGtImporter implements SourceImporter
 {
     private const BASE = 'https://www.stadthalle-gt.de';
-    private const UA = 'Dalketicker/1.0 (+https://dalketicker.neuhaus.nrw)';
-    private const MAX_PAGES = 60;
+    /**
+     * The full programme. Hardcoded on purpose: the source record points at the
+     * home page, which only teases the next few dates.
+     */
+    private const PROGRAMME = self::BASE . '/erleben/programm/';
+    private const UA = 'Dalketicker/1.0 (+https://dalketicker.de)';
 
     /** German month name => month number (full + common abbreviations). */
     private const MONTHS = [
@@ -81,26 +94,27 @@ final class StadthalleGtImporter implements SourceImporter
         $config = $source->getConfig();
         $city = $config['city'] ?? 'Gütersloh';
         $tz = new \DateTimeZone('Europe/Berlin');
-
-        // Reference point for inferring the year of list-only dates ("21. Okt").
         $now = new \DateTimeImmutable('now', $tz);
 
-        $slugs = $this->collectSlugs($source->getUrl());
+        // A dead list page throws here and fails the run.
+        $teasers = $this->collectTeasers($this->fetch(self::PROGRAMME), $tz, $now);
 
         $seen = [];
-        foreach ($slugs as $slug => $listDate) {
+        foreach ($teasers as $slug => $rows) {
             try {
-                $events = $this->parseDetail($slug, $listDate, $city, $tz, $now);
+                $events = $this->parseDetail($slug, $city, $tz);
             } catch (\Throwable) {
                 $events = [];
             }
 
             if ($events === []) {
-                // Detail page unreachable/unparseable: emit a minimal event from
-                // the list date alone so the occurrence is not silently lost.
-                $fallback = $this->buildFromList($slug, $listDate, $city, $tz, $now);
-                if ($fallback !== null) {
-                    $events = [$fallback];
+                // Detail page unreachable/unparseable: emit minimal events from
+                // the list teasers so the occurrences are not silently lost.
+                foreach ($rows as $row) {
+                    $fallback = $this->buildFromList($slug, $row, $city);
+                    if ($fallback !== null) {
+                        $events[] = $fallback;
+                    }
                 }
             }
 
@@ -113,86 +127,92 @@ final class StadthalleGtImporter implements SourceImporter
                 yield $event;
             }
         }
+
+        if ($seen === []) {
+            throw new \RuntimeException(sprintf('%s lists no readable event (markup changed?).', self::PROGRAMME));
+        }
     }
 
     /**
-     * Walks the main page and the AJAX pagination chain, returning a map of
-     * detail slug => raw list date string ("21. Okt") for year inference.
+     * Reads the programme list into a map of detail slug => its teaser rows
+     * (one per listed date), in page order.
      *
-     * @return array<string, ?string>
-     */
-    private function collectSlugs(?string $startUrl): array
-    {
-        $slugs = [];
-
-        // First batch: the main page already embeds #ajaxTeaserHolder.
-        $main = $this->tryFetch(self::BASE . '/');
-        $next = $main !== null ? $this->harvest($main, $slugs) : null;
-
-        // If the main page yielded nothing usable, fall back to the configured
-        // AJAX list URL (which carries its own cHash).
-        if ($next === null && $startUrl) {
-            $json = $this->fetchAjax($startUrl);
-            if ($json !== null) {
-                $next = $this->harvest($json, $slugs);
-            }
-        }
-
-        // Both entry points down → fail the run instead of reporting "0 seen".
-        if ($main === null && $slugs === []) {
-            throw new \RuntimeException('Neither '.self::BASE.'/ nor the AJAX list fallback was reachable.');
-        }
-
-        $pages = 0;
-        while ($next !== null && $pages < self::MAX_PAGES) {
-            ++$pages;
-            $json = $this->fetchAjax($next);
-            if ($json === null) {
-                break;
-            }
-            $next = $this->harvest($json, $slugs);
-        }
-
-        return $slugs;
-    }
-
-    /**
-     * Extracts teaser slugs + raw list dates from a page/fragment and returns
-     * the absolute URL of the next "Mehr Termine" button, or null when done.
+     * The list dates carry no year. The list is sorted ascending by start, so
+     * the first date is anchored to the year that puts it closest to today (a
+     * running exhibition may have started last year) and every later month
+     * rollback means the next calendar year.
      *
-     * @param array<string, ?string> $slugs filled by reference
+     * @return array<string, list<array{start: ?\DateTimeImmutable, allDay: bool, title: ?string, room: ?string, rawDate: ?string}>>
      */
-    private function harvest(string $html, array &$slugs): ?string
+    private function collectTeasers(string $html, \DateTimeZone $tz, \DateTimeImmutable $now): array
     {
-        $crawler = new Crawler($html);
+        $teasers = [];
+        $year = null;
+        $prevMonth = null;
 
-        $crawler->filter('div.teaser')->each(function (Crawler $teaser) use (&$slugs): void {
+        foreach ((new Crawler($html))->filter('div.teaser') as $node) {
+            $teaser = new Crawler($node);
+
             $link = $teaser->filter('a[href*="/veranstaltung/"]');
-            if (!$link->count()) {
-                return;
-            }
-            $slug = $this->slugFromHref($link->first()->attr('href') ?? '');
+            $slug = $link->count() ? $this->slugFromHref($link->first()->attr('href') ?? '') : null;
             if ($slug === null) {
-                return;
+                continue;
             }
-            $date = null;
-            $dateNode = $teaser->filter('span.date');
-            if ($dateNode->count()) {
-                $date = trim($dateNode->first()->text(''));
-            }
-            // Keep the earliest list date seen for a slug.
-            if (!array_key_exists($slug, $slugs)) {
-                $slugs[$slug] = $date;
-            }
-        });
 
-        $button = $crawler->filter('#moreRequestButton a, .teasers-more a[data-linktype="ajax"]');
-        if (!$button->count()) {
-            return null;
+            $rawDate = $this->firstText($teaser, '.teaser-detail-date .date');
+            $start = null;
+            $allDay = true;
+            if ($rawDate !== null && preg_match('/(\d{1,2})\.\s*(\p{L}+)/u', $rawDate, $m)) {
+                $day = (int) $m[1];
+                $month = $this->monthNumber($m[2]);
+                if ($month !== null) {
+                    if ($year === null) {
+                        $year = $this->closestYear($month, $day, $tz, $now);
+                    } elseif ($month < $prevMonth) {
+                        ++$year;
+                    }
+                    $prevMonth = $month;
+
+                    $hour = 0;
+                    $minute = 0;
+                    $time = $this->firstText($teaser, '.event-time');
+                    if ($time !== null && preg_match('/(\d{1,2})[.:](\d{2})/', $time, $tm)) {
+                        [$hour, $minute, $allDay] = [(int) $tm[1], (int) $tm[2], false];
+                    }
+                    $start = SafeDate::create($year, $month, $day, $hour, $minute, $tz);
+                }
+            }
+
+            $teasers[$slug][] = [
+                'start' => $start,
+                'allDay' => $allDay,
+                'title' => $this->firstText($teaser, '.teaser-detail h2'),
+                'room' => $this->firstText($teaser, '.event-locations'),
+                'rawDate' => $rawDate,
+            ];
         }
-        $href = $button->first()->attr('href');
 
-        return $href ? $this->absolute($href) : null;
+        return $teasers;
+    }
+
+    /** Year (last, this or next) that puts the given day closest to today. */
+    private function closestYear(int $month, int $day, \DateTimeZone $tz, \DateTimeImmutable $now): int
+    {
+        $thisYear = (int) $now->format('Y');
+        $best = $thisYear;
+        $bestDistance = null;
+        foreach ([$thisYear - 1, $thisYear, $thisYear + 1] as $candidate) {
+            $date = SafeDate::create($candidate, $month, $day, 0, 0, $tz);
+            if ($date === null) {
+                continue;
+            }
+            $distance = abs($date->getTimestamp() - $now->getTimestamp());
+            if ($bestDistance === null || $distance < $bestDistance) {
+                [$best, $bestDistance] = [$candidate, $distance];
+            }
+        }
+
+        return $best;
     }
 
     /**
@@ -200,13 +220,8 @@ final class StadthalleGtImporter implements SourceImporter
      *
      * @return list<ImportedEvent>
      */
-    private function parseDetail(
-        string $slug,
-        ?string $listDate,
-        string $city,
-        \DateTimeZone $tz,
-        \DateTimeImmutable $now,
-    ): array {
+    private function parseDetail(string $slug, string $city, \DateTimeZone $tz): array
+    {
         $url = self::BASE . '/veranstaltung/' . $slug;
         $html = $this->tryFetch($url);
         if ($html === null) {
@@ -331,34 +346,33 @@ final class StadthalleGtImporter implements SourceImporter
     }
 
     /**
-     * Fallback event built purely from the list teaser when the detail page is
-     * unavailable. The year is inferred chronologically from the current date.
+     * Fallback event built purely from a list teaser when the detail page is
+     * unavailable. With a known time the external id matches the one the
+     * detail page would produce, so a temporary outage creates no duplicate.
+     *
+     * @param array{start: ?\DateTimeImmutable, allDay: bool, title: ?string, room: ?string, rawDate: ?string} $row
      */
-    private function buildFromList(
-        string $slug,
-        ?string $listDate,
-        string $city,
-        \DateTimeZone $tz,
-        \DateTimeImmutable $now,
-    ): ?ImportedEvent {
-        $start = $this->parseShortDate($listDate, $tz, $now);
+    private function buildFromList(string $slug, array $row, string $city): ?ImportedEvent
+    {
+        $start = $row['start'];
         if ($start === null) {
             return null;
         }
+        $venueName = $row['room'] !== null ? 'Stadthalle Gütersloh – ' . $row['room'] : 'Stadthalle Gütersloh';
 
         return new ImportedEvent(
-            title: ucwords(str_replace('-', ' ', $slug)),
+            title: $row['title'] ?? ucwords(str_replace(['-', '/'], ' ', $slug)),
             startsAt: $start,
-            allDay: true,
+            allDay: $row['allDay'],
             description: null,
-            venueName: 'Stadthalle Gütersloh',
+            venueName: $venueName,
             city: $city,
-            locationText: 'Stadthalle Gütersloh',
+            locationText: $venueName,
             categorySlug: null,
             sourceUrl: self::BASE . '/veranstaltung/' . $slug,
             imageUrl: null,
-            externalId: 'stadthalle_gt:' . $slug . ':' . $start->format('Y-m-d'),
-            raw: ['slug' => $slug, 'rawDate' => $listDate, 'fallback' => true],
+            externalId: 'stadthalle_gt:' . $slug . ':' . $start->format($row['allDay'] ? 'Y-m-d' : 'Y-m-d-Hi'),
+            raw: ['slug' => $slug, 'rawDate' => $row['rawDate'], 'fallback' => true],
         );
     }
 
@@ -390,35 +404,6 @@ final class StadthalleGtImporter implements SourceImporter
         }
 
         return SafeDate::create((int) $m[3], $month, (int) $m[1], 0, 0, $tz);
-    }
-
-    /**
-     * Parses a year-less list date like "21. Okt" and infers the year so the
-     * date lands within roughly the next twelve months.
-     */
-    private function parseShortDate(?string $text, \DateTimeZone $tz, \DateTimeImmutable $now): ?\DateTimeImmutable
-    {
-        if ($text === null) {
-            return null;
-        }
-        if (!preg_match('/(\d{1,2})\.\s*([A-Za-zÄÖÜäöü]+)/u', $text, $m)) {
-            return null;
-        }
-        $month = $this->monthNumber($m[2]);
-        if ($month === null) {
-            return null;
-        }
-        $day = (int) $m[1];
-        $year = (int) $now->format('Y');
-
-        $candidate = SafeDate::create($year, $month, $day, 0, 0, $tz);
-        // If the date already lies clearly in the past — or does not exist in
-        // the current year (29. Feb.) — assume next year.
-        if ($candidate === null || $candidate < $now->modify('-7 days')) {
-            $candidate = SafeDate::create($year + 1, $month, $day, 0, 0, $tz);
-        }
-
-        return $candidate;
     }
 
     private function monthNumber(string $name): ?int
@@ -485,10 +470,11 @@ final class StadthalleGtImporter implements SourceImporter
         return trim($node->first()->text('')) ?: null;
     }
 
+    /** Detail slug of a link; may itself contain a slash (".../tribute-to-ab/cd/"). */
     private function slugFromHref(string $href): ?string
     {
-        if (preg_match('#/veranstaltung/([a-z0-9-]+)#', $href, $m)) {
-            return $m[1];
+        if (preg_match('#/veranstaltung/([a-z0-9/-]+)#', $href, $m)) {
+            return trim($m[1], '/') ?: null;
         }
 
         return null;
@@ -524,7 +510,7 @@ final class StadthalleGtImporter implements SourceImporter
         return $content;
     }
 
-    /** Tolerant variant for detail/AJAX pages: one broken page must not kill the run. */
+    /** Tolerant variant for detail pages: one broken page must not kill the run. */
     private function tryFetch(string $url): ?string
     {
         try {
@@ -532,23 +518,5 @@ final class StadthalleGtImporter implements SourceImporter
         } catch (\RuntimeException) {
             return null;
         }
-    }
-
-    /** Fetches an AJAX list URL and returns its embedded HTML fragment. */
-    private function fetchAjax(string $url): ?string
-    {
-        $body = $this->tryFetch($url);
-        if ($body === null) {
-            return null;
-        }
-        try {
-            $data = json_decode($body, true, 512, \JSON_THROW_ON_ERROR);
-        } catch (\JsonException) {
-            return null;
-        }
-
-        return \is_array($data) && isset($data['html']) && \is_string($data['html'])
-            ? $data['html']
-            : null;
     }
 }

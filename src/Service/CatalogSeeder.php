@@ -362,7 +362,7 @@ final class CatalogSeeder
             'bielefeld_jetzt', 'ikiss_modid11', 'museum_pab', 'sitepark_teasers',
             'stadtbib_rietberg',
             // Added 2026-12-08:
-            'wp_event_manager', 'ekvw',
+            'wp_event_manager', 'ekvw', 'stadt_rheda_wiedenbrueck',
         ];
         $disabledInitially = [
             // Site currently returns 403 to the importer user agent; keep the
@@ -378,7 +378,7 @@ final class CatalogSeeder
             ['stadt_gt', 'Stadt Gütersloh Veranstaltungskalender', SourceType::Html, 'https://www.guetersloh.de/de/veranstaltungen/?from=2026-05-29%2000:00:00&to=2026-06-30%2023:59:59', 'stadt_gt', 'Gütersloh'],
             ['auf_schluer', 'Auf Schlür / veranstaltungen-gt.de (GTM)', SourceType::Html, 'https://veranstaltungen-gt.de/times?type=what', 'auf_schluer', 'Gütersloh'],
             ['theater_gt', 'Theater Gütersloh', SourceType::Html, 'https://www.theater-gt.de/spielplan', 'theater_gt', 'Gütersloh'],
-            ['stadthalle_gt', 'Stadthalle Gütersloh', SourceType::Html, 'https://www.stadthalle-gt.de/', 'stadthalle_gt', 'Gütersloh'],
+            ['stadthalle_gt', 'Stadthalle Gütersloh', SourceType::Html, 'https://www.stadthalle-gt.de/erleben/programm/', 'stadthalle_gt', 'Gütersloh'],
             ['weberei', 'Die Weberei', SourceType::Html, 'https://www.die-weberei.de/', 'weberei', 'Gütersloh'],
             ['weberei_fv', 'Förderverein Die Weberei', SourceType::Html, 'https://weberei-foerderverein.de/termine/', 'weberei_fv', 'Gütersloh'],
             ['bambi_kino', 'Bambi & Löwenherz Kino', SourceType::Html, 'https://www.bambikino.de/programm/', 'bambi_kino', 'Gütersloh'],
@@ -396,14 +396,16 @@ final class CatalogSeeder
             ['erfolgskreis_gt', 'Erfolgskreis GT (kreisweit/Tourismus)', SourceType::Html, 'https://www.erfolgskreis-gt.de/veranstaltungen/', 'erfolgskreis_gt', 'Kreis Gütersloh'],
             ['radio_gt', 'Radio Gütersloh Veranstaltungstipps', SourceType::Html, 'https://www.radioguetersloh.de/service/veranstaltungstipps/126484', 'radio_gt', 'Kreis Gütersloh'],
             ['anno_events', 'ANNO-EVENTS', SourceType::Html, 'https://anno-events.de/', 'anno_events', 'Gütersloh'],
-            ['flora_westfalica', 'Flora Westfalica', SourceType::Rss, 'https://www.rheda-wiedenbrueck.de/terminerw/rss.xml', 'rss', 'Rheda-Wiedenbrück'],
+            // The town's calendar export; it carries the full Flora Westfalica /
+            // Stadthalle programme, which the old RSS feed only showed in part.
+            ['flora_westfalica', 'Stadt Rheda-Wiedenbrück / Flora Westfalica', SourceType::Ics, 'https://www.rheda-wiedenbrueck.de/kalender/event.ics?weekends=false&tagMode=ALL', 'stadt_rheda_wiedenbrueck', 'Rheda-Wiedenbrück'],
             ['a2_forum', 'A2 Forum', SourceType::Html, 'https://a2-forum.de/?ical_download=902', 'ics', 'Rheda-Wiedenbrück'],
             ['kloster_wiedenbrueck', 'Kloster Wiedenbrück', SourceType::Html, 'https://kloster-wiedenbrueck.de/programm/', 'jsonld', 'Rheda-Wiedenbrück'],
             ['vhs_re', 'VHS Reckenberg-Ems', SourceType::Html, 'https://www.vhs-re.de/programm', 'vhs_re', 'Rheda-Wiedenbrück'],
             ['stadt_rietberg', 'Stadt Rietberg Veranstaltungskalender', SourceType::Html, 'https://www.rietberg.de/tourismus/freizeitangebote/veranstaltungen/uebersicht.html', 'stadt_rietberg', 'Rietberg'],
             ['gartenschaupark', 'Gartenschaupark Rietberg', SourceType::Html, 'https://www.gartenschaupark-rietberg.de/veranstaltungen/veranstaltungen-konzerte-feste-etc.html', 'gartenschaupark', 'Rietberg'],
             ['kulturig', 'kulturig e.V.', SourceType::Html, 'https://www.kulturig.de/events-tickets/eventkalender.html', 'kulturig', 'Rietberg'],
-            ['stadtbib_rietberg', 'Stadtbibliothek Rietberg', SourceType::Html, 'https://www.rietberg.de/tourismus/freizeitangebote/veranstaltungen/veranstaltungsort/stadtbibliothek-rietberg-394.html', 'stadtbib_rietberg', 'Rietberg'],
+            ['stadtbib_rietberg', 'Stadtbibliothek Rietberg', SourceType::Html, 'https://beteiligung.nrw.de/portal/rietberg/beteiligung/themen?thema=7&format=Veranstaltung&sortierung=KALENDARISCH', 'stadtbib_rietberg', 'Rietberg'],
             ['stadt_harsewinkel', 'Stadt Harsewinkel Veranstaltungskalender', SourceType::Ics, 'https://www.harsewinkel.de/veranstaltungen/veranstaltungen.ical?zeitauswahl=1&auswahl_woche_tage=730&onlyMonat_select=0&selected_kommune=34050', 'ics', 'Harsewinkel'],
             ['wilhalm', 'Kulturort Wilhalm', SourceType::Html, 'https://www.wilhalm.de/api/events.php', 'wilhalm', 'Harsewinkel'],
             ['stadt_shs', 'Stadt Schloß Holte-Stukenbrock Veranstaltungskalender', SourceType::Html, 'https://www.teutonavigator.de/de/schlossholtestukenbrock/wlan/portal', 'stadt_shs', 'Schloß Holte-Stukenbrock'],
@@ -416,7 +418,7 @@ final class CatalogSeeder
             ['vhs_ravensberg', 'VHS Ravensberg', SourceType::Ics, 'https://www.vhs-ravensberg.de/kurs?tx_itemkgconnect_coursedetails%5Baction%5D=iCal&tx_itemkgconnect_coursedetails%5Bcontroller%5D=Course&tx_itemkgconnect_coursedetails%5Bcourse%5D=786-C-261-31045&cHash=17bb7e7b6f426e5949dae4732c586643', 'ics', 'Halle (Westf.)'],
             ['stadt_werther', 'Stadt Werther Veranstaltungen', SourceType::Html, 'https://www.stadt-werther.de/entdecken/veranstaltungskalender', 'manual', 'Werther (Westf.)'],
             ['stadtbib_werther', 'Stadtbibliothek Werther', SourceType::Html, 'https://werther.bibliotheca-open.de/', 'manual', 'Werther (Westf.)'],
-            ['museum_pab', 'Museum Peter August Böckstiegel', SourceType::Html, 'https://www.museumpab.de/kunstvermittlung/veranstaltungen/', 'museum_pab', 'Werther (Westf.)'],
+            ['museum_pab', 'Museum Peter August Böckstiegel', SourceType::Html, 'https://www.museumpab.de/kunstvermittlung/kalender/', 'museum_pab', 'Werther (Westf.)'],
             ['gem_steinhagen', 'Gemeinde Steinhagen', SourceType::Html, 'https://www.steinhagen-app.de/veranstaltungen', 'gem_steinhagen', 'Steinhagen'],
             ['bib_steinhagen', 'Gemeindebibliothek Steinhagen', SourceType::Html, 'https://steinhagen.bibliotheca-open.de/Veranstaltungen/Mach-mit', 'manual', 'Steinhagen'],
             ['burg_ravensberg', 'Burg Ravensberg', SourceType::Html, 'https://burg-ravensberg.de/veranstaltungskalender/', 'burg_ravensberg', 'Borgholzhausen'],
@@ -451,6 +453,8 @@ final class CatalogSeeder
         // this is no facts-only source. It still re-lists theatre, library and
         // VHS dates, whose own feeds stay the canonical entry.
         $out['auf_schluer'][7] = ['aggregator' => true];
+        // Also lists Kloster Wiedenbrück, VHS and A2 Forum dates.
+        $out['flora_westfalica'][7] = ['aggregator' => true];
 
         // [key => [name, type, url, importer, city, optional config]]
         $paderbornCatalog = [
