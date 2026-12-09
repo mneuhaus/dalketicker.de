@@ -13,18 +13,23 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * Bespoke HTML scraper for the Theater Gütersloh playbill at
  * https://www.theater-gt.de/spielplan (TYPO3 site, no ICS/RSS/JSON-LD feed).
  *
- * Each event row is a `.teaser` block carrying:
- *   - `.teaser-date` with `.date` ("29.") and `.month` ("Mai") — no year, so the
- *     year is derived from the current date and the chronological ordering of
- *     the list (the playbill is sorted ascending, so a month rollback means the
- *     next calendar year).
- *   - `.teaser-info-time` with a "HH.MM" time (dot separator).
- *   - `.teaser-info-location` with the venue (Studiobühne, Theatersaal, ...).
- *   - `.teaser-info-label a` linking to a `/rubrik/<slug>` category.
- *   - `.teaser-detail h3` with the title, wrapped in `/veranstaltung/<slug>`.
+ * Each event row is a `.teaser` block carrying (markup since the relaunch in
+ * September 2026):
+ *   - `.teaser-detail-date .date` with "Donnerstag, 10. Dezember" — no year, so
+ *     the year is derived from the current date and the chronological ordering
+ *     of the list (the playbill is sorted ascending, so a month rollback means
+ *     the next calendar year).
+ *   - `.event-time` with a "HH.MM" time (dot separator).
+ *   - `.event-locations` with the venue (Studiobühne, Theatersaal, ...).
+ *   - `.teaser-detail h2` with the title, wrapped in `/veranstaltung/<slug>`.
  *   - `.teaser-image img` with a processed thumbnail (relative `/fileadmin/...`).
  *
- * The processed thumbnail is hotlinked as-is; sourceUrl points at the detail page.
+ * The list no longer names a rubric per event, so everything starts as "buehne"
+ * and the nightly categorizer refines it. The processed thumbnail is hotlinked
+ * as-is; sourceUrl points at the detail page.
+ *
+ * A page without a single readable event is treated as a failure: the old
+ * markup vanished unnoticed once and the run kept reporting "OK, 0 gesehen".
  */
 #[AutoconfigureTag('app.source_importer')]
 final class TheaterGtImporter implements SourceImporter
@@ -32,9 +37,9 @@ final class TheaterGtImporter implements SourceImporter
     private const BASE = 'https://www.theater-gt.de';
     private const DEFAULT_LIST = self::BASE.'/spielplan';
 
-    /** German month abbreviations as rendered by the site. */
+    /** First three letters of the German month names the site renders. */
     private const MONTHS = [
-        'jan' => 1, 'feb' => 2, 'mär' => 3, 'maer' => 3, 'mrz' => 3, 'apr' => 4,
+        'jan' => 1, 'feb' => 2, 'mär' => 3, 'mrz' => 3, 'apr' => 4,
         'mai' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'okt' => 10,
         'nov' => 11, 'dez' => 12,
     ];
@@ -55,7 +60,7 @@ final class TheaterGtImporter implements SourceImporter
         $city = $config['city'] ?? 'Gütersloh';
 
         $html = $this->http->request('GET', $url, [
-            'headers' => ['User-Agent' => 'Dalketicker/1.0 (+https://dalketicker.neuhaus.nrw)'],
+            'headers' => ['User-Agent' => 'Dalketicker/1.0 (+https://dalketicker.de)'],
             'timeout' => 30,
         ])->getContent();
 
@@ -66,17 +71,19 @@ final class TheaterGtImporter implements SourceImporter
         $year = (int) $now->format('Y');
         $prevMonth = (int) $now->format('n');
 
+        $found = 0;
+
         foreach ($crawler->filter('div.teaser') as $node) {
             $teaser = new Crawler($node);
 
-            $day = $this->text($teaser, '.teaser-date .date');
-            $monthRaw = $this->text($teaser, '.teaser-date .month');
-            if ($day === null || $monthRaw === null) {
+            $dateRaw = $this->text($teaser, '.teaser-detail-date .date');
+            // "Donnerstag, 10. Dezember"
+            if ($dateRaw === null || preg_match('/(\d{1,2})\.\s*(\p{L}+)/u', $dateRaw, $dm) !== 1) {
                 continue;
             }
 
-            $dayNum = (int) preg_replace('/\D+/', '', $day);
-            $month = self::MONTHS[mb_strtolower(trim($monthRaw))] ?? null;
+            $dayNum = (int) $dm[1];
+            $month = self::MONTHS[mb_substr(mb_strtolower($dm[2]), 0, 3)] ?? null;
             if ($dayNum < 1 || $month === null) {
                 continue;
             }
@@ -90,9 +97,9 @@ final class TheaterGtImporter implements SourceImporter
 
             // closest() throws on an empty node list, so a title-less teaser
             // (promo/notice block) must be skipped instead of killing the run.
-            $h3 = $teaser->filter('.teaser-detail h3');
-            $titleLink = $h3->count() > 0 ? $h3->closest('a') : null;
-            $title = $this->text($teaser, '.teaser-detail h3');
+            $heading = $teaser->filter('.teaser-detail h2');
+            $titleLink = $heading->count() > 0 ? $heading->closest('a') : null;
+            $title = $this->text($teaser, '.teaser-detail h2');
             if ($title === null || $title === '') {
                 continue;
             }
@@ -100,7 +107,8 @@ final class TheaterGtImporter implements SourceImporter
             $href = $titleLink !== null && $titleLink->count() > 0 ? $titleLink->attr('href') : null;
             $sourceUrl = $this->absolute($href);
 
-            $start = $this->buildStart($year, $month, $dayNum, $this->text($teaser, '.teaser-info-time'), $tz);
+            $time = $this->text($teaser, '.event-time');
+            $start = $this->buildStart($year, $month, $dayNum, $time, $tz);
             if ($start === null) {
                 continue;
             }
@@ -109,13 +117,9 @@ final class TheaterGtImporter implements SourceImporter
             // with the date+time to keep each performance a distinct event.
             $externalId = $this->externalIdFrom($href, $start);
 
-            $venue = $this->text($teaser, '.teaser-info-location');
-            $rubrikHref = $this->attr($teaser, '.teaser-info-label a', 'href');
-            $rubrikLabel = $this->text($teaser, '.teaser-info-label a');
-
-            // Per-event thumbnail lives in `.teaser-image img`; scope tightly so
-            // the clock glyph `<img>` inside `.teaser-info-time` is never picked.
+            $venue = $this->text($teaser, '.event-locations');
             $imageUrl = $this->absolute($this->attr($teaser, '.teaser-image img', 'src'));
+            ++$found;
 
             yield new ImportedEvent(
                 title: $title,
@@ -124,21 +128,22 @@ final class TheaterGtImporter implements SourceImporter
                 venueName: $venue,
                 city: $city,
                 locationText: $venue,
-                categorySlug: $this->mapCategory($rubrikHref, $rubrikLabel),
+                categorySlug: 'buehne',
                 sourceUrl: $sourceUrl,
                 imageUrl: $imageUrl,
                 organizer: 'Theater Gütersloh',
                 externalId: $externalId,
                 raw: array_filter([
-                    'date' => $day,
-                    'month' => $monthRaw,
-                    'time' => $this->text($teaser, '.teaser-info-time'),
+                    'date' => $dateRaw,
+                    'time' => $time,
                     'venue' => $venue,
-                    'rubrik' => $rubrikHref,
-                    'rubrikLabel' => $rubrikLabel,
                     'href' => $href,
                 ], static fn ($v) => $v !== null && $v !== ''),
             );
+        }
+
+        if ($found === 0) {
+            throw new \RuntimeException(sprintf('%s lists no readable event (markup changed?).', $url));
         }
     }
 
@@ -158,38 +163,6 @@ final class TheaterGtImporter implements SourceImporter
         );
 
         return $date ?: null;
-    }
-
-    private function mapCategory(?string $rubrikHref, ?string $label): ?string
-    {
-        $needle = mb_strtolower(($rubrikHref ?? '').' '.($label ?? ''));
-        if ($needle === ' ') {
-            return null;
-        }
-
-        return match (true) {
-            str_contains($needle, 'kinder'),
-            str_contains($needle, 'jugend'),
-            str_contains($needle, 'familie'),
-            str_contains($needle, 'taschentheater'),
-            str_contains($needle, 'mitmachen') => 'familie',
-
-            str_contains($needle, 'jazz'),
-            str_contains($needle, 'lied'),
-            str_contains($needle, 'philharmon'),
-            str_contains($needle, 'klangkosmos'),
-            str_contains($needle, 'weltmusik'),
-            str_contains($needle, 'swing'),
-            str_contains($needle, 'panoramamusik'),
-            str_contains($needle, 'musik') && str_contains($needle, 'tanz') === false => 'musik',
-
-            str_contains($needle, 'schauspiel'),
-            str_contains($needle, 'musiktheater'),
-            str_contains($needle, 'tanz'),
-            str_contains($needle, 'theater') => 'buehne',
-
-            default => 'buehne',
-        };
     }
 
     private function externalIdFrom(?string $href, \DateTimeImmutable $start): ?string
