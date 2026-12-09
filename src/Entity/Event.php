@@ -436,6 +436,27 @@ class Event
         return $this;
     }
 
+    /**
+     * The credit split at a trailing Creative Commons licence, so the licence
+     * can be linked to its deed as the CC licences ask for:
+     * "© Jane Doe (CC BY-SA 4.0)" → author "© Jane Doe", licence "CC BY-SA 4.0".
+     *
+     * @return array{author: string, license: ?string, licenseUrl: ?string}
+     */
+    public function getImageCreditParts(): array
+    {
+        $credit = $this->getImageCreditLine();
+        if (preg_match('/^(.*?)\s*\((CC (BY(?:-NC)?(?:-ND|-SA)?) (\d\.\d))\)$/u', $credit, $m) !== 1) {
+            return ['author' => $credit, 'license' => null, 'licenseUrl' => null];
+        }
+
+        return [
+            'author' => $m[1],
+            'license' => $m[2],
+            'licenseUrl' => sprintf('https://creativecommons.org/licenses/%s/%s/deed.de', strtolower($m[3]), $m[4]),
+        ];
+    }
+
     /** What to print next to the image: the stated credit, else the source. */
     public function getImageCreditLine(): string
     {

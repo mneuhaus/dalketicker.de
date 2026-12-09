@@ -124,6 +124,7 @@
       "description": "…",
       "image": "{{ current_region.baseUrl }}/img/4711",
       "imageCredit": "© Kulturverein (CC BY 4.0)",
+      "imageLicenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.de",
       "source": { "name": "Kulturverein", "url": "https://…" }
     }
   ]
@@ -131,7 +132,7 @@
                 <ul class="mt-4 space-y-2 text-sm list-disc pl-5">
                     <li><code class="{{ code }}">start</code> und <code class="{{ code }}">end</code> sind Ortszeit mit Zeitzonen-Versatz (ISO 8601). Bei ganztägigen Terminen (<code class="{{ code }}">allDay</code>) steht dort nur das Datum, das Enddatum ist der letzte Tag. <code class="{{ code }}">end</code> kann fehlen (<code class="{{ code }}">null</code>).</li>
                     <li><code class="{{ code }}">summary</code>, <code class="{{ code }}">description</code> und <code class="{{ code }}">image</code> sind <code class="{{ code }}">null</code>, wo wir Texte oder Bilder einer Quelle nicht weitergeben dürfen. Titel, Termin, Ort und der Link zum Original sind immer dabei. <code class="{{ code }}">description</code> ist reiner Text ohne HTML.</li>
-                    <li><code class="{{ code }}">imageCredit</code> nennt Urheber und Lizenz des Bildes, soweit die Quelle sie angibt, sonst den Namen der Quelle. Wer das Bild zeigt, muss diesen Nachweis mit anzeigen.</li>
+                    <li><code class="{{ code }}">imageCredit</code> nennt Urheber und Lizenz des Bildes, soweit die Quelle sie angibt, sonst den Namen der Quelle. Wer das Bild zeigt, muss diesen Nachweis mit anzeigen. Steht das Bild unter einer Creative-Commons-Lizenz, führt <code class="{{ code }}">imageLicenseUrl</code> zum Lizenztext, sonst ist das Feld <code class="{{ code }}">null</code>.</li>
                     <li><code class="{{ code }}">bookingStatus</code> ist bei Kursen einer von <code class="{{ code }}">open</code>, <code class="{{ code }}">few_left</code>, <code class="{{ code }}">waitlist</code>, <code class="{{ code }}">full</code>, <code class="{{ code }}">cancelled</code>, <code class="{{ code }}">closed</code>, sonst <code class="{{ code }}">null</code>.</li>
                     <li><code class="{{ code }}">price</code> ist Freitext, so wie ihn die Quelle angibt.</li>
                     <li>Fehler kommen als <code class="{{ code }}">{"error": {"status": 400, "message": "…"}}</code> mit passendem HTTP-Status.</li>

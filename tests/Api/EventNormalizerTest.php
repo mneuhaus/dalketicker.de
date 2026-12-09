@@ -66,7 +66,7 @@ final class EventNormalizerTest extends TestCase
 
         self::assertSame(
             ['id', 'title', 'url', 'start', 'end', 'allDay', 'location', 'categories', 'isCourse', 'bookingStatus',
-                'price', 'organizer', 'summary', 'description', 'image', 'imageCredit', 'source'],
+                'price', 'organizer', 'summary', 'description', 'image', 'imageCredit', 'imageLicenseUrl', 'source'],
             array_keys($data),
         );
         self::assertSame(['name', 'url'], array_keys($data['source']));
@@ -79,6 +79,20 @@ final class EventNormalizerTest extends TestCase
         self::assertSame('https://dalketicker.de/event/4711-jazz-im-park', $data['url']);
         self::assertSame('https://dalketicker.de/img/4711', $data['image']);
         self::assertSame(['name' => 'Testquelle', 'url' => 'https://example.org/jazz'], $data['source']);
+    }
+
+    public function testImageCreditNamesTheSourceUnlessTheImageCarriesItsOwn(): void
+    {
+        $event = $this->event();
+        $plain = $this->normalizer->normalize($event);
+        self::assertSame('Testquelle', $plain['imageCredit']);
+        self::assertNull($plain['imageLicenseUrl']);
+
+        $event->setImageCredit('© Erika Beispiel (CC BY-NC-ND 4.0)');
+        $licensed = $this->normalizer->normalize($event);
+        self::assertSame('© Erika Beispiel (CC BY-NC-ND 4.0)', $licensed['imageCredit']);
+        self::assertSame('https://creativecommons.org/licenses/by-nc-nd/4.0/deed.de', $licensed['imageLicenseUrl']);
+        self::assertSame('© Erika Beispiel', $event->getImageCreditParts()['author']);
     }
 
     public function testTimedEventCarriesTheBerlinOffsetAlsoWhenStoredInUtc(): void

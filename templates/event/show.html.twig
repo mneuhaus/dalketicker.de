@@ -67,7 +67,7 @@
                         <img data-evimg src="{{ path('image_proxy', {id: event.id}) }}" alt="Bild: {{ event.imageCreditLine }}" class="evimg">
                         <p class="mt-1.5 text-xs text-ink/40">
                             Bild:
-                            {% if event.imageCredit %}{{ event.imageCredit }}, via{% endif %}
+                            {% if event.imageCredit %}{% set credit = event.imageCreditParts %}{{ credit.author }}{% if credit.licenseUrl %} (<a href="{{ credit.licenseUrl }}" target="_blank" rel="license noopener" class="hover:text-ink/60 hover:underline">{{ credit.license }}</a>){% endif %}, via{% endif %}
                             {% if event.sourceUrl matches '#^https?://#' %}
                                 <a href="{{ event.sourceUrl }}" target="_blank" rel="noopener" class="hover:text-ink/60 hover:underline">{{ event.source.name }}</a>
                             {% else %}
