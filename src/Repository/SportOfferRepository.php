@@ -77,6 +77,25 @@ class SportOfferRepository extends ServiceEntityRepository
         return $counts;
     }
 
+    /**
+     * How many listed offers each town has of each sport under the given
+     * filter, ignoring the filter's own town: what the map shows.
+     *
+     * @return array<string, array<string, int>> town => sport slug => count
+     */
+    public function townCounts(Region $region, SportFilter $filter, \DateTimeImmutable $now, bool $withPending = false): array
+    {
+        $qb = $this->listed($region, $now, $withPending)->select('o.city AS city, o.sport AS sport, COUNT(o.id) AS n')->groupBy('o.city, o.sport');
+        $this->applyFilter($qb, $filter->withoutCity());
+
+        $counts = [];
+        foreach ($qb->getQuery()->getArrayResult() as $row) {
+            $counts[(string) $row['city']][(string) $row['sport']] = (int) $row['n'];
+        }
+
+        return $counts;
+    }
+
     /** @return list<string> the towns that have listed offers */
     public function cities(Region $region, \DateTimeImmutable $now, bool $withPending = false): array
     {

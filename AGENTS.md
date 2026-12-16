@@ -171,9 +171,17 @@ stehen auf der Sportseite daneben.
   nichts), dann den Anbieter in `CatalogSeeder::sportProviderDefs()` eintragen,
   `dalketicker:seed`, `dalketicker:sport:check <kürzel>` und unter
   `/admin/sport` übernehmen. Sperren (403, Login, Bot-Schutz) nicht umgehen.
-- **Seite:** zwei Ansichten derselben Auswahl: Wochenplan (ein Wochentag, bei
-  wenigen Treffern die ganze Woche) und Übersicht (`?ansicht=uebersicht`: wer
-  bietet welche Sportart wo). Alle Filter sind Links (`App\Sport\SportFilter`).
+- **Seite:** drei Ansichten derselben Auswahl: Wochenplan (ein Wochentag, bei
+  wenigen Treffern die ganze Woche), Übersicht (`?ansicht=uebersicht`: wer
+  bietet welche Sportart) und Karte (`?ansicht=karte`: die Orte des Kreises mit
+  der Zahl ihrer Wochenzeiten). Alle Filter sind Links (`App\Sport\SportFilter`).
+- **Karte:** eine eigene, eingecheckte Ortskarte je Ticker
+  (`config/sport_maps/<region>.json`, bisher nur `guetersloh`; ohne Datei gibt
+  es die Ansicht nicht). Sie wird einmalig mit `dalketicker:sport:map <region>`
+  aus den amtlichen Gemeindegrenzen gebaut (Geobasis NRW, DVG2, Datenlizenz
+  Deutschland Zero 2.0). Zur Laufzeit wird nichts von fremden Servern geladen;
+  das soll auch so bleiben, wenn später Hallen als Punkte dazukommen (echte
+  Kartenkacheln nur nach einem Klick des Besuchers).
 - **Sichtbarkeit:** Der Menüpunkt "Sport" erscheint je Ticker mit dem ersten
   veröffentlichten Angebot (`sport_available()`). Admins sehen mit
   `/sport?vorschau=1` auch, was noch auf Freigabe wartet.

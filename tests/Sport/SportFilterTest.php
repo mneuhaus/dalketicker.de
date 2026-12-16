@@ -46,14 +46,19 @@ final class SportFilterTest extends TestCase
     {
         $filter = SportFilter::fromRequest(new Request(['ansicht' => 'uebersicht', 'vorschau' => '1']));
 
-        self::assertTrue($filter->overview);
+        self::assertSame(SportFilter::VIEW_OVERVIEW, $filter->view);
         self::assertTrue($filter->preview);
         self::assertTrue($filter->isEmpty(), 'nothing is narrowed down');
         self::assertEquals(['ort' => 'Verl', 'ansicht' => 'uebersicht', 'vorschau' => '1'], $filter->with('ort', 'Verl'), 'every chip keeps the view');
         self::assertSame(['vorschau' => '1'], $filter->with('ansicht', null));
-        self::assertTrue($filter->withoutWeekday()->overview);
+        self::assertSame(SportFilter::VIEW_OVERVIEW, $filter->withoutWeekday()->view);
+        self::assertSame(SportFilter::VIEW_OVERVIEW, $filter->withoutCity()->view);
 
-        self::assertFalse(SportFilter::fromRequest(new Request(['ansicht' => 'karte', 'vorschau' => 'ja']))->overview);
+        self::assertSame(SportFilter::VIEW_MAP, SportFilter::fromRequest(new Request(['ansicht' => 'karte']))->view);
+        $junk = SportFilter::fromRequest(new Request(['ansicht' => 'satellit', 'vorschau' => 'ja']));
+        self::assertSame(SportFilter::VIEW_TIMETABLE, $junk->view);
+        self::assertFalse($junk->preview);
+        self::assertSame([], $junk->toQueryParams());
     }
 
     public function testTheWholeWeekIsTheSameSelectionWithoutTheDay(): void
@@ -62,5 +67,7 @@ final class SportFilterTest extends TestCase
 
         self::assertNull($filter->withoutWeekday()->weekday);
         self::assertSame('Verl', $filter->withoutWeekday()->city);
+        self::assertNull($filter->withoutCity()->city);
+        self::assertSame(2, $filter->withoutCity()->weekday);
     }
 }

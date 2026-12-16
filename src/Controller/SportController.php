@@ -11,6 +11,7 @@ use App\Search\EventFilter;
 use App\Service\RegionContext;
 use App\Sport\SportCatalog;
 use App\Sport\SportFilter;
+use App\Sport\SportMap;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -19,19 +20,23 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * The sport section: weekly training times and courses of clubs and other
- * providers. Two ways to read it: as a timetable (one weekday at a time while
- * the list is long, the whole week once a filter has narrowed it down) and as
- * an overview of who offers which sport where.
+ * providers. Three ways to read it: as a timetable (one weekday at a time
+ * while the list is long, the whole week once a filter has narrowed it down),
+ * as an overview of who offers which sport, and as a map of the towns with
+ * what each of them has.
  */
 final class SportController extends AbstractController
 {
     /** Up to this many offers the whole week fits on one page. */
     private const WHOLE_WEEK_UP_TO = 120;
+    /** So many of a town's sports the map's list names; the rest is a number. */
+    private const MAP_SPORTS_PER_TOWN = 5;
 
     public function __construct(
         private readonly SportOfferRepository $offers,
         private readonly EventRepository $events,
         private readonly RegionContext $regions,
+        private readonly SportMap $maps,
         private readonly ClockInterface $clock,
     ) {
     }
@@ -63,11 +68,18 @@ final class SportController extends AbstractController
         }
         $providers = $this->offers->providers($region, $now, $preview);
 
+        // A ticker without a map of its towns has no map view; asking for it shows the timetable.
+        $shapes = $this->maps->forRegion($region);
+        $mode = $filter->view === SportFilter::VIEW_MAP && $shapes === null ? SportFilter::VIEW_TIMETABLE : $filter->view;
+
         return $this->render('sport/index.html.twig', [
             'view' => 'sport',
             'filter' => $filter,
             'preview' => $preview,
-            'overview' => $filter->overview ? $this->overview($all) : null,
+            'mode' => $mode,
+            'hasMap' => $shapes !== null,
+            'overview' => $mode === SportFilter::VIEW_OVERVIEW ? $this->overview($all) : [],
+            'map' => $mode === SportFilter::VIEW_MAP && $shapes !== null ? $this->map($shapes, $this->offers->townCounts($region, $week, $now, $preview)) : null,
             'days' => $day === null ? array_filter($byDay) : [$day => $byDay[$day]],
             'dayCounts' => array_map('count', $byDay),
             'activeDay' => $day,
@@ -127,6 +139,60 @@ final class SportController extends AbstractController
         }
 
         return $overview;
+    }
+
+    /**
+     * The towns as shapes with what the selection has in each: the number of
+     * weekly times, a shade from it, and the sports there are most of.
+     *
+     * @param array{width: int, height: int, source: string, towns: list<array{name: string, path: string, x: float, y: float}>} $shapes
+     * @param array<string, array<string, int>>                                                                              $counts town => sport => count
+     *
+     * @return array{width: int, height: int, source: string, towns: list<array<string, mixed>>, ranking: list<array<string, mixed>>}
+     */
+    private function map(array $shapes, array $counts): array
+    {
+        $most = max([1, ...array_map('array_sum', $counts)]);
+
+        $towns = [];
+        foreach ($shapes['towns'] as $shape) {
+            $sports = $counts[$shape['name']] ?? [];
+            arsort($sports);
+            $total = array_sum($sports);
+            $named = [];
+            foreach (\array_slice($sports, 0, self::MAP_SPORTS_PER_TOWN, true) as $sport => $count) {
+                $named[] = ['slug' => $sport, 'label' => SportCatalog::label($sport), 'icon' => SportCatalog::icon($sport), 'count' => $count];
+            }
+            $towns[] = $shape + [
+                'label' => self::mapLabel($shape['name']),
+                'total' => $total,
+                // Four shades of the brand colour by share of the busiest town; white for none.
+                'shade' => $total === 0 ? 0 : (int) ceil(4 * $total / $most),
+                'sports' => $named,
+                'more' => max(0, \count($sports) - self::MAP_SPORTS_PER_TOWN),
+            ];
+        }
+
+        $ranking = $towns;
+        usort($ranking, static fn (array $a, array $b): int => [$b['total'], $a['name']] <=> [$a['total'], $b['name']]);
+
+        return ['width' => $shapes['width'], 'height' => $shapes['height'], 'source' => $shapes['source'], 'towns' => $towns, 'ranking' => $ranking];
+    }
+
+    /**
+     * A town's name as it fits into its shape: without the "(Westf.)", and a
+     * double name on two lines.
+     *
+     * @return list<string>
+     */
+    private static function mapLabel(string $name): array
+    {
+        $name = trim((string) preg_replace('/\s*\(.*\)$/u', '', $name));
+        $cut = mb_strrpos($name, '-');
+
+        return $cut !== false && mb_strlen($name) > 12
+            ? [mb_substr($name, 0, $cut + 1), mb_substr($name, $cut + 1)]
+            : [$name];
     }
 
     /**

@@ -22,6 +22,14 @@ final class SportFilter
 
     public const AUDIENCES = ['kinder' => 'Kinder', 'jugend' => 'Jugendliche', 'erwachsene' => 'Erwachsene', 'senioren' => 'Ältere'];
 
+    /** The weekly timetable: the view without a parameter. */
+    public const VIEW_TIMETABLE = 'woche';
+    public const VIEW_OVERVIEW = 'uebersicht';
+    public const VIEW_MAP = 'karte';
+
+    /** The other views by their ?ansicht= value: who offers what, and where on the map. */
+    public const VIEWS = [self::VIEW_OVERVIEW => 'Übersicht', self::VIEW_MAP => 'Karte'];
+
     /** Groups meant for one gender only; "gemischt" needs no filter. */
     public const GENDERS = ['weiblich' => 'Mädchen & Frauen', 'maennlich' => 'Jungen & Männer'];
 
@@ -35,8 +43,8 @@ final class SportFilter
         public readonly ?string $gender = null,
         public readonly ?string $provider = null,
         public readonly ?string $q = null,
-        /** The list by sport and provider instead of the weekly timetable. */
-        public readonly bool $overview = false,
+        /** How the selection is shown: {@see self::VIEW_TIMETABLE} or a key of {@see self::VIEWS}. */
+        public readonly string $view = self::VIEW_TIMETABLE,
         /** An admin looking at offers that still wait for a yes. */
         public readonly bool $preview = false,
     ) {
@@ -64,15 +72,21 @@ final class SportFilter
             gender: isset(self::GENDERS[$value('geschlecht')]) ? $value('geschlecht') : null,
             provider: self::word($value('anbieter')),
             q: self::text($value('q'), 80),
-            overview: $value('ansicht') === 'uebersicht',
+            view: isset(self::VIEWS[$value('ansicht')]) ? $value('ansicht') : self::VIEW_TIMETABLE,
             preview: $value('vorschau') === '1',
         );
+    }
+
+    /** The same filter for every town: what the map counts. */
+    public function withoutCity(): self
+    {
+        return new self($this->group, $this->sport, null, $this->weekday, $this->daypart, $this->audience, $this->gender, $this->provider, $this->q, $this->view, $this->preview);
     }
 
     /** The same filter for the whole week: what the day tabs count. */
     public function withoutWeekday(): self
     {
-        return new self($this->group, $this->sport, $this->city, null, $this->daypart, $this->audience, $this->gender, $this->provider, $this->q, $this->overview, $this->preview);
+        return new self($this->group, $this->sport, $this->city, null, $this->daypart, $this->audience, $this->gender, $this->provider, $this->q, $this->view, $this->preview);
     }
 
     /** Whether nothing narrows the listing down; how it is looked at does not count. */
@@ -94,7 +108,7 @@ final class SportFilter
             'geschlecht' => $this->gender,
             'anbieter' => $this->provider,
             'q' => $this->q,
-            'ansicht' => $this->overview ? 'uebersicht' : null,
+            'ansicht' => $this->view !== self::VIEW_TIMETABLE ? $this->view : null,
             'vorschau' => $this->preview ? '1' : null,
         ], static fn ($value): bool => $value !== null);
     }
