@@ -10,7 +10,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Bespoke importer for Club Hangover (Gütersloh). The Jimdo events page lists
- * each party as an <h1> title followed by promo text with emoji-anchored
+ * each party as an <h1> title (sometimes followed by an empty <h1>) and then
+ * promo text with emoji-anchored
  * details (📅 date, 📍 location, time). We split on the headings, pull the date
  * from the 📅 anchor (formats vary: "23.05", "13.06.", "20. Juni 2026",
  * "27. Juni"), infer the year from proximity to today (validated by an optional
@@ -64,11 +65,18 @@ final class ClubHangoverImporter implements SourceImporter
             return;
         }
 
+        $title = '';
         foreach ($matches as $block) {
-            $title = $this->cleanText(strip_tags($block[1]));
+            $heading = $this->cleanText(strip_tags($block[1]));
             $body = $this->cleanText(strip_tags($block[2]));
-            if ($title === '' || mb_strlen($title) > 90) {
-                continue; // section header / promo line, not an event title
+            // Since autumn 2026 the page puts an empty <h1> between a party's
+            // title and its text, so the text hangs under a heading without
+            // words: it belongs to the last heading that had some.
+            if ($heading !== '') {
+                $title = $heading;
+            }
+            if ($title === '' || mb_strlen($title) > 90 || $body === '') {
+                continue; // section header / promo line, or a title still waiting for its text
             }
 
             $date = $this->parseDate($body, $now);
@@ -114,22 +122,28 @@ final class ClubHangoverImporter implements SourceImporter
             }
         }
 
-        // "20. Juni 2026" / "27. Juni"
-        if (preg_match('/(\d{1,2})\.?\s*('.implode('|', array_keys(self::MONTHS)).')\.?\s*(\d{4})?/iu', $scan, $m)) {
-            $day = (int) $m[1];
-            $month = self::MONTHS[mb_strtolower($m[2])];
-            $year = isset($m[3]) && $m[3] !== '' ? (int) $m[3] : null;
-
-            return $this->build($day, $month, $year, $weekday, $now);
-        }
-        // "23.05" / "13.06." / "13.06.2026"
-        if (preg_match('/(\d{1,2})\.(\d{1,2})\.?\s*(\d{4})?/', $scan, $m)) {
-            $day = (int) $m[1];
-            $month = (int) $m[2];
-            $year = isset($m[3]) && $m[3] !== '' ? (int) $m[3] : null;
-            if ($month >= 1 && $month <= 12 && $day >= 1 && $day <= 31) {
-                return $this->build($day, $month, $year, $weekday, $now);
+        // "20. Juni 2026" / "27. Juni" and "23.05" / "13.06." / "13.06.2026":
+        // whichever the text names first is the party's date. A later mention
+        // (a hashtag, the next party's teaser) must not win because of its form.
+        $named = preg_match('/(\d{1,2})\.?\s*('.implode('|', array_keys(self::MONTHS)).')\.?\s*(\d{4})?/iu', $scan, $n, \PREG_OFFSET_CAPTURE) === 1 ? $n : null;
+        $numeric = preg_match('/(\d{1,2})\.(\d{1,2})\.?\s*(\d{4})?/', $scan, $d, \PREG_OFFSET_CAPTURE) === 1 ? $d : null;
+        if ($numeric !== null) {
+            $month = (int) $numeric[2][0];
+            $day = (int) $numeric[1][0];
+            if ($month < 1 || $month > 12 || $day < 1 || $day > 31) {
+                $numeric = null;
             }
+        }
+
+        if ($named !== null && ($numeric === null || $named[0][1] <= $numeric[0][1])) {
+            $year = ($named[3][0] ?? '') !== '' ? (int) $named[3][0] : null;
+
+            return $this->build((int) $named[1][0], self::MONTHS[mb_strtolower($named[2][0])], $year, $weekday, $now);
+        }
+        if ($numeric !== null) {
+            $year = ($numeric[3][0] ?? '') !== '' ? (int) $numeric[3][0] : null;
+
+            return $this->build((int) $numeric[1][0], (int) $numeric[2][0], $year, $weekday, $now);
         }
 
         return null;
