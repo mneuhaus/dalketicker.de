@@ -349,9 +349,6 @@ final class CatalogSeeder
             'zrfv-rietberg-druffel' => ['guetersloh', 'ZRFV Rietberg-Druffel', SportProvider::KIND_CLUB, 'Rietberg', 'https://www.reitverein-rietberg.de/', $this->pages('https://www.reitverein-rietberg.de/', ['der-verein/reitunterricht/'])],
             'gartenschaupark-rietberg' => ['guetersloh', 'Gartenschaupark Rietberg: Sport im Park', SportProvider::KIND_MUNICIPALITY, 'Rietberg', 'https://www.gartenschaupark-rietberg.de/', $this->pages('https://www.gartenschaupark-rietberg.de/', ['unser-park/sport-im-park.html'])],
             'asg-teutoburger-wald' => ['guetersloh', 'ASG Teutoburger Wald', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://www.asgtw.de/', $this->pages('https://www.asgtw.de/', [''])],
-            'reha-gesundheitssport-shs' => ['guetersloh', 'Reha Gesundheitssport SHS (Physio Balance)', SportProvider::KIND_OTHER, 'Schloß Holte-Stukenbrock', 'https://physio-balance.net/', [
-                ['https://physio-balance.net/kursplan/', 'Kursplan[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
-            ]],
             'ttsv-schloss-holte-sende' => ['guetersloh', 'TTSV Schloß Holte-Sende', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://www.ttsv-schlossholte-sende.de/', $this->pages('https://www.ttsv-schlossholte-sende.de/', [''])],
             'gartenhallenbad-shs' => ['guetersloh', 'Gartenhallenbad Schloß Holte-Stukenbrock', SportProvider::KIND_MUNICIPALITY, 'Schloß Holte-Stukenbrock', 'https://www.stadtwerke-shs.de/', $this->pages('https://www.stadtwerke-shs.de/', ['gartenhallenbad/oeffnungszeiten.html'])],
             'awo-steinhagen' => ['guetersloh', 'AWO Ortsverein Steinhagen', SportProvider::KIND_OTHER, 'Steinhagen', 'https://www.awo-ortsverein-steinhagen.de/', $this->pages('https://www.awo-ortsverein-steinhagen.de/', ['was-wann-wo/'])],
