@@ -28,6 +28,9 @@ final class PageText
     /** A page whose <main> holds less than this share of the text is read as a whole. */
     private const MAIN_MIN_SHARE = 0.3;
 
+    /** Words a page puts in front of a person: "Übungsleiterin", "Trainer", "Kursleitung" … */
+    private const CONTACT_LABEL = '(?:Übungsleiter|Trainer|Ansprechpartner|Organisator|Kursleiter|Abteilungsleiter|Gruppenleiter|Leiter)(?:[\/*:_]?in(?:nen)?)?|Ansprechperson|(?:Kurs|Abteilungs|Übungs|Gruppen)?leitung|Kontakt';
+
     private const TIME = '\d{1,2}\s?[:.]\s?\d{2}';
     private const TIME_RANGE = '/(?<![\d.:])(?:'.self::TIME.'\s*(?:Uhr\s*)?(?:-|–|—|bis)\s*'.self::TIME.'|\d{1,2}\s*(?:-|–|—|bis)\s*\d{1,2}\s*Uhr)/u';
 
@@ -67,7 +70,10 @@ final class PageText
         return $whole;
     }
 
-    /** Mail addresses and phone numbers never leave the server, not even towards the model. */
+    /**
+     * Mail addresses, phone numbers and the people a page names as contacts
+     * never leave the server, not even towards the model.
+     */
     public static function redact(string $text): string
     {
         $text = preg_replace('/[A-Za-z0-9._%+-]+(?:@|\s?\(at\)\s?|\s?\[at\]\s?)[A-Za-z0-9.-]+\.[a-z]{2,}/u', '[E-Mail]', $text) ?? $text;
@@ -75,12 +81,105 @@ final class PageText
         // A number that starts like a German phone number and has at least
         // eight digits. Colons and dots are no separators here, so times
         // ("18.00-19.00") and dates ("01.03.2026") stay untouched.
-        return preg_replace('/(?<![\d.:,])(?:\+49[\s\/-]?\(?0?\)?|\(?0)(?:[\s\/()-]{0,3}\d){7,}/u', '[Telefon]', $text) ?? $text;
+        $text = preg_replace('/(?<![\d.:,])(?:\+49[\s\/-]?\(?0?\)?|\(?0)(?:[\s\/()-]{0,3}\d){7,}/u', '[Telefon]', $text) ?? $text;
+
+        return self::redactNames($text);
     }
 
+    /**
+     * Whether a short text read from a page still carries something personal:
+     * a phone number, a mail address, a redaction mark or a "Frau Beispiel".
+     */
     public static function containsContactData(string $text): bool
     {
-        return self::redact($text) !== $text;
+        return preg_match('/\[(?:Telefon|E-Mail|Name|Kontakt)\]|\b(?:Frau|Herrn?)\s+\p{Lu}\p{Ll}+/u', $text) === 1 || self::redact($text) !== $text;
+    }
+
+    /**
+     * Whether a remark reads as if it named someone ("Kurse von Erika
+     * Beispiel ausgebucht"). A guess that errs on the careful side: good
+     * enough to drop a remark, not to drop an offer.
+     */
+    public static function seemsToNameAPerson(string $text): bool
+    {
+        return preg_match('/\b(?:von|bei|mit|durch|über)\s+\p{Lu}\p{Ll}+\s+\p{Lu}\p{Ll}{2,}(?![\p{Ll}-])/u', $text) === 1;
+    }
+
+    /**
+     * Takes out the people a training page names where it says so itself: the
+     * line under "Übungsleiter", the text after "Trainer:", the cells of a
+     * table column headed "Ansprechpartner". Whoever was named there is then
+     * taken out of the rest of the text as well.
+     */
+    private static function redactNames(string $text): string
+    {
+        $label = self::CONTACT_LABEL;
+        $names = [];
+        $columns = [];
+        $afterLabel = false;
+        $lines = explode("\n", $text);
+        foreach ($lines as $i => $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '') {
+                continue;
+            }
+            if (str_starts_with($trimmed, '|')) {
+                $cells = explode('|', $line);
+                $heads = [];
+                foreach ($cells as $index => $cell) {
+                    if (preg_match('/^\s*(?:'.$label.'|Telefon|Tel\.?|Mobil|Handy|E-?Mail)\s*:?\s*$/iu', $cell) === 1) {
+                        $heads[] = $index;
+                    }
+                }
+                if ($heads !== []) {
+                    $columns = $heads; // a head row: these columns hold people or how to reach them
+
+                    continue;
+                }
+                foreach ($columns as $index) {
+                    if (isset($cells[$index]) && trim($cells[$index]) !== '') {
+                        $names[] = $cells[$index];
+                        $cells[$index] = ' [Name] ';
+                    }
+                }
+                $lines[$i] = implode('|', $cells);
+                $afterLabel = false;
+
+                continue;
+            }
+            $columns = [];
+
+            // The line under a bare "Übungsleiter" is that person, unless it is
+            // plainly part of the schedule.
+            if ($afterLabel && mb_strlen($trimmed) <= 120 && !str_starts_with($trimmed, '## ') && !self::hasTime($trimmed)) {
+                $names[] = $trimmed;
+                $lines[$i] = '[Kontakt]';
+                $afterLabel = false;
+
+                continue;
+            }
+            $afterLabel = preg_match('/^(?:'.$label.')\s*:?$/iu', $trimmed) === 1;
+            if (!$afterLabel && preg_match('/^((?:'.$label.')\s*:\s*)(.+)$/iu', $trimmed, $m) === 1) {
+                $names[] = $m[2];
+                $lines[$i] = $m[1].'[Name]';
+            }
+        }
+        $text = implode("\n", $lines);
+
+        // "Vorname Nachname" as found above, wherever else the page uses it.
+        $people = [];
+        foreach ($names as $found) {
+            if (preg_match_all('/\p{Lu}[\p{L}\'’]+(?:-\p{Lu}[\p{L}\'’]+)?(?:\s+(?:von|van|de|zu)\b)?(?:\s+\p{Lu}[\p{L}\'’]+(?:-\p{Lu}[\p{L}\'’]+)?){1,2}/u', $found, $m) > 0) {
+                foreach ($m[0] as $person) {
+                    $people[$person] = true;
+                }
+            }
+        }
+        foreach (array_keys($people) as $person) {
+            $text = str_replace($person, '[Name]', $text);
+        }
+
+        return $text;
     }
 
     /** How many "19:00–20:30"-style ranges the text holds: a floor for the number of training times on a page. */

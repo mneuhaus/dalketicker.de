@@ -110,8 +110,8 @@ final class SportExtractor
                 $group['ageMax'] ?? 'null',
                 $group['gender'] ?? 'null',
                 $group['course'] ? 'true' : 'false',
-                ($group['note'] ?? '') !== '' ? PromptSanitizer::clean($group['note']) : 'null',
-                $group['locations'] !== [] ? implode(' / ', array_map(PromptSanitizer::clean(...), $group['locations'])) : 'null',
+                $this->remark($group['note']) ?? 'null',
+                implode(' / ', array_filter(array_map(fn (string $place): ?string => $this->line($place, 200), $group['locations']))) ?: 'null',
             );
         }
         $lines = array_values(array_unique($lines));
@@ -169,7 +169,7 @@ final class SportExtractor
                 audiences: OfferDraft::audiencesFor($ageMin, $ageMax, $stated),
                 gender: $gender,
                 course: ($call['kurs'] ?? false) === true,
-                note: $this->line($call['hinweis'] ?? null, 160),
+                note: $this->remark($call['hinweis'] ?? null),
             );
         }
 
@@ -188,6 +188,14 @@ final class SportExtractor
         }
 
         return mb_substr($value, 0, $max);
+    }
+
+    /** A remark is free text about the offer: it is dropped as soon as it might name a person. */
+    private function remark(mixed $value): ?string
+    {
+        $remark = $this->line($value, 160);
+
+        return $remark !== null && PageText::seemsToNameAPerson($remark) ? null : $remark;
     }
 
     private function age(mixed $value): ?int

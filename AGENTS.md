@@ -162,8 +162,12 @@ stehen auf der Sportseite daneben.
   nichts), dann den Anbieter in `CatalogSeeder::sportProviderDefs()` eintragen,
   `dalketicker:seed`, `dalketicker:sport:check <kürzel>` und unter
   `/admin/sport` übernehmen. Sperren (403, Login, Bot-Schutz) nicht umgehen.
+- **Seite:** zwei Ansichten derselben Auswahl: Wochenplan (ein Wochentag, bei
+  wenigen Treffern die ganze Woche) und Übersicht (`?ansicht=uebersicht`: wer
+  bietet welche Sportart wo). Alle Filter sind Links (`App\Sport\SportFilter`).
 - **Sichtbarkeit:** Der Menüpunkt "Sport" erscheint je Ticker mit dem ersten
-  veröffentlichten Angebot (`sport_available()`).
+  veröffentlichten Angebot (`sport_available()`). Admins sehen mit
+  `/sport?vorschau=1` auch, was noch auf Freigabe wartet.
 
 ### Neue Quelle anbinden
 

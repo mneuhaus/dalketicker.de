@@ -19,8 +19,9 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * The sport section: weekly training times and courses of clubs and other
- * providers, read as a timetable. One weekday at a time while the list is
- * long, the whole week once a filter has narrowed it down.
+ * providers. Two ways to read it: as a timetable (one weekday at a time while
+ * the list is long, the whole week once a filter has narrowed it down) and as
+ * an overview of who offers which sport where.
  */
 final class SportController extends AbstractController
 {
@@ -41,9 +42,12 @@ final class SportController extends AbstractController
         $region = $this->regions->current();
         $now = $this->clock->now()->setTimezone(new \DateTimeZone('Europe/Berlin'));
         $filter = SportFilter::fromRequest($request);
+        // The preview of what still waits for a yes is for admins only;
+        // anyone else adding the parameter sees the public listing.
+        $preview = $filter->preview && $this->isGranted('ROLE_ADMIN');
         $week = $filter->withoutWeekday();
 
-        $all = $this->offers->findListed($region, $week, $now);
+        $all = $this->offers->findListed($region, $week, $now, $preview);
         $byDay = array_fill_keys(array_keys(SportOffer::WEEKDAYS), []);
         foreach ($all as $offer) {
             $byDay[$offer->getWeekday()][] = $offer;
@@ -52,29 +56,77 @@ final class SportController extends AbstractController
         $wholeWeek = $request->query->get('tag') === 'woche' || ($filter->weekday === null && \count($all) <= self::WHOLE_WEEK_UP_TO);
         $day = $wholeWeek ? null : ($filter->weekday ?? $this->nextDayWithOffers($byDay, (int) $now->format('N')));
 
-        $sportCounts = $this->offers->sportCounts($region, $week, $now);
+        $sportCounts = $this->offers->sportCounts($region, $week, $now, $preview);
         $groupCounts = [];
         foreach ($sportCounts as $sport => $count) {
             $groupCounts[SportCatalog::groupOf($sport)] = ($groupCounts[SportCatalog::groupOf($sport)] ?? 0) + $count;
         }
+        $providers = $this->offers->providers($region, $now, $preview);
 
         return $this->render('sport/index.html.twig', [
             'view' => 'sport',
             'filter' => $filter,
+            'preview' => $preview,
+            'overview' => $filter->overview ? $this->overview($all) : null,
             'days' => $day === null ? array_filter($byDay) : [$day => $byDay[$day]],
             'dayCounts' => array_map('count', $byDay),
             'activeDay' => $day,
             'today' => (int) $now->format('N'),
             'total' => \count($all),
-            'totalListed' => $this->offers->countListed($region, $now),
+            'totalListed' => array_sum(array_column($providers, 'n')),
             'groups' => SportCatalog::groups(),
             'groupCounts' => $groupCounts,
             'sports' => $filter->group !== null ? array_intersect_key(SportCatalog::sports(), array_flip(SportCatalog::sportsIn($filter->group))) : [],
             'sportCounts' => $sportCounts,
-            'cities' => $this->offers->cities($region, $now),
-            'providers' => $this->offers->providers($region, $now),
+            'cities' => $this->offers->cities($region, $now, $preview),
+            'providers' => $providers,
             'sportEvents' => $this->events->findUpcoming(new EventFilter(categorySlugs: ['sport']), 6, 0, $region),
         ]);
+    }
+
+    /**
+     * Who offers which sport where, without the times: sport group, then
+     * sport, then one line per provider with its towns and training days.
+     *
+     * @param list<SportOffer> $offers
+     *
+     * @return array<string, array<string, array{sport: string, count: int, providers: array<string, array{name: string, slug: string, cities: list<string>, days: list<int>, count: int}>}>>
+     *                                                                                                                                                                                 group => sport name => entry
+     */
+    private function overview(array $offers): array
+    {
+        $found = [];
+        foreach ($offers as $offer) {
+            $group = $offer->getGroup();
+            $name = $offer->getSportName();
+            $slug = $offer->getProvider()->getSlug();
+
+            $entry = $found[$group][$name] ?? ['sport' => $offer->getSport(), 'count' => 0, 'providers' => []];
+            $provider = $entry['providers'][$slug] ?? ['name' => $offer->getProvider()->getName(), 'slug' => $slug, 'cities' => [], 'days' => [], 'count' => 0];
+            ++$entry['count'];
+            ++$provider['count'];
+            if (!\in_array($offer->getCity(), $provider['cities'], true)) {
+                $provider['cities'][] = $offer->getCity();
+            }
+            if (!\in_array($offer->getWeekday(), $provider['days'], true)) {
+                $provider['days'][] = $offer->getWeekday();
+                sort($provider['days']);
+            }
+            $entry['providers'][$slug] = $provider;
+            $found[$group][$name] = $entry;
+        }
+
+        // Groups in the catalogue's order, the sports of each by name.
+        $overview = [];
+        foreach (array_keys(SportCatalog::groups()) as $group) {
+            if (isset($found[$group])) {
+                $sports = $found[$group];
+                ksort($sports, \SORT_NATURAL | \SORT_FLAG_CASE);
+                $overview[$group] = $sports;
+            }
+        }
+
+        return $overview;
     }
 
     /**

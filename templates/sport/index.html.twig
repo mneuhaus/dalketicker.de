@@ -32,6 +32,9 @@
         </form>
     </div>
 
+    {% if preview %}
+        <p class="mb-5 rounded-xl bg-amber-100 text-amber-900 text-sm px-3 py-2">Vorschau für Admins: Hier stehen auch Angebote, die noch auf Freigabe warten. Besucher sehen sie nicht. <a href="{{ path('admin_sport') }}" class="underline">Zur Freigabe</a></p>
+    {% endif %}
     {% if totalListed == 0 %}
         <div class="text-center py-14 px-6 text-ink/50 border border-dashed border-black/10 rounded-2xl">
             <p class="font-medium text-ink/70">Die Sportrubrik ist im Aufbau.</p>
@@ -102,6 +105,55 @@
         {% endif %}
     </dl>
 
+    {% endif %}{# totalListed #}
+
+    {# Two ways to read the same selection. #}
+    {% if totalListed > 0 %}
+        <div class="mb-4 inline-flex items-center rounded-xl bg-black/5 p-0.5 text-sm font-medium" role="group" aria-label="Ansicht">
+            <a href="{{ path(self, filter.with('ansicht', null)) }}" {{ overview is null ? 'aria-current="true"' }} class="px-3.5 py-1.5 rounded-lg transition {{ overview is null ? 'bg-white shadow-sm text-ink' : 'text-ink/60 hover:text-ink' }}">Wochenplan</a>
+            <a href="{{ path(self, filter.with('ansicht', 'uebersicht')|filter((v, k) => k != 'tag')) }}" {{ overview is not null ? 'aria-current="true"' }} class="px-3.5 py-1.5 rounded-lg transition {{ overview is not null ? 'bg-white shadow-sm text-ink' : 'text-ink/60 hover:text-ink' }}">Übersicht</a>
+        </div>
+    {% endif %}
+
+    {% if overview is not null %}
+        {# Who offers which sport where: one block per group, one row per sport. #}
+        {% if not filter.isEmpty %}
+            <p class="mb-4 text-sm text-ink/50">{{ total }} {{ total == 1 ? 'Zeit' : 'Zeiten' }} in dieser Auswahl. <a href="{{ path(self, {ansicht: 'uebersicht'} + (filter.preview ? {vorschau: 1} : {})) }}" class="text-brand-700 hover:underline">Auswahl zurücksetzen</a></p>
+        {% endif %}
+        {% if overview is empty and totalListed > 0 %}
+            <div class="text-center py-14 text-ink/50 border border-dashed border-black/10 rounded-2xl">
+                <p class="font-medium text-ink/70">Für diese Auswahl ist nichts eingetragen.</p>
+            </div>
+        {% endif %}
+        {% for group, sportsOfGroup in overview %}
+            <section class="mb-8" aria-labelledby="gruppe-{{ group }}">
+                <h2 id="gruppe-{{ group }}" class="mb-2 flex items-center gap-2.5 font-[family-name:var(--font-display)] text-lg font-bold text-ink">
+                    <span class="w-9 h-9 rounded-lg bg-brand-50 text-brand-800 flex items-center justify-center">{{ include('sport/_group_icon.html.twig', {group: group, class: 'w-5 h-5'}) }}</span>
+                    {{ groups[group] }}
+                </h2>
+                <div class="bg-white rounded-2xl border border-black/5 shadow-sm divide-y divide-black/5">
+                    {% for name, entry in sportsOfGroup %}
+                        <div class="grid sm:grid-cols-[13rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 px-3 sm:px-4 py-3">
+                            <h3 class="font-medium text-ink leading-snug">
+                                <a href="{{ path(self, filter.with('sportart', entry.sport)|filter((v, k) => k != 'ansicht') + {tag: 'woche'}) }}" class="hover:text-brand-700">{{ name }}</a>
+                                <span class="ml-1 text-xs font-normal text-ink/40">{{ entry.count }} {{ entry.count == 1 ? 'Zeit' : 'Zeiten' }}</span>
+                            </h3>
+                            <ul class="space-y-1 text-sm">
+                                {% for provider in entry.providers %}
+                                    <li class="flex flex-wrap items-baseline gap-x-2">
+                                        <a href="{{ path(self, filter.with('sportart', entry.sport)|filter((v, k) => k != 'ansicht') + {anbieter: provider.slug, tag: 'woche'}) }}" class="font-medium text-brand-700 hover:underline">{{ provider.name }}</a>
+                                        <span class="text-ink/60">{{ provider.cities|join(', ') }}</span>
+                                        <span class="text-xs text-ink/45 tabular-nums">{{ provider.days|map(d => dayNames[d]|slice(0, 2))|join(' ') }}</span>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endfor %}
+    {% else %}
+    {% if totalListed > 0 %}
     {# The week: one tab per day, with what the selection has on that day. #}
     <nav aria-label="Wochentage" class="mb-2 flex gap-1 sm:gap-1.5">
         {% for number, name in dayNames %}
@@ -122,7 +174,7 @@
         </a>
     </nav>
 
-    {% endif %}{# totalListed #}
+    {% endif %}
 
     {% if not filter.isEmpty %}
         <p class="mb-4 text-sm text-ink/50">
@@ -171,18 +223,20 @@
                             {% if offer.note %}<p class="mt-0.5 text-xs text-ink/50">{{ offer.note }}</p>{% endif %}
                             <p class="sm:hidden mt-1 text-xs text-ink/50">
                                 <a href="{{ offer.sourceUrl }}" target="_blank" rel="noopener" class="text-brand-700 hover:underline">{{ offer.provider.name }}</a>
-                                · Stand {{ offer.lastConfirmedAt|date('d.m.Y') }}
+                                · {{ offer.lastConfirmedAt ? 'Stand ' ~ offer.lastConfirmedAt|date('d.m.Y') : 'wartet auf Freigabe' }}
                             </p>
                         </div>
                         <div class="hidden sm:block text-right text-sm leading-snug">
                             <a href="{{ offer.sourceUrl }}" target="_blank" rel="noopener" class="font-medium text-brand-700 hover:underline">{{ offer.provider.name }}</a>
-                            <div class="text-xs text-ink/40">Stand {{ offer.lastConfirmedAt|date('d.m.Y') }}</div>
+                            <div class="text-xs text-ink/40">{{ offer.lastConfirmedAt ? 'Stand ' ~ offer.lastConfirmedAt|date('d.m.Y') : 'wartet auf Freigabe' }}</div>
                         </div>
                     </li>
                 {% endfor %}
             </ol>
         </section>
     {% endfor %}
+
+    {% endif %}{# overview or timetable #}
 
     <div class="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <section class="text-sm text-ink/60 space-y-2 max-w-2xl">

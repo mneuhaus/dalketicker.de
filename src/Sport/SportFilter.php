@@ -35,6 +35,10 @@ final class SportFilter
         public readonly ?string $gender = null,
         public readonly ?string $provider = null,
         public readonly ?string $q = null,
+        /** The list by sport and provider instead of the weekly timetable. */
+        public readonly bool $overview = false,
+        /** An admin looking at offers that still wait for a yes. */
+        public readonly bool $preview = false,
     ) {
     }
 
@@ -60,18 +64,21 @@ final class SportFilter
             gender: isset(self::GENDERS[$value('geschlecht')]) ? $value('geschlecht') : null,
             provider: self::word($value('anbieter')),
             q: self::text($value('q'), 80),
+            overview: $value('ansicht') === 'uebersicht',
+            preview: $value('vorschau') === '1',
         );
     }
 
     /** The same filter for the whole week: what the day tabs count. */
     public function withoutWeekday(): self
     {
-        return new self($this->group, $this->sport, $this->city, null, $this->daypart, $this->audience, $this->gender, $this->provider, $this->q);
+        return new self($this->group, $this->sport, $this->city, null, $this->daypart, $this->audience, $this->gender, $this->provider, $this->q, $this->overview, $this->preview);
     }
 
+    /** Whether nothing narrows the listing down; how it is looked at does not count. */
     public function isEmpty(): bool
     {
-        return $this->toQueryParams() === [];
+        return array_diff_key($this->toQueryParams(), ['ansicht' => 1, 'vorschau' => 1]) === [];
     }
 
     /** @return array<string, string|int> */
@@ -87,6 +94,8 @@ final class SportFilter
             'geschlecht' => $this->gender,
             'anbieter' => $this->provider,
             'q' => $this->q,
+            'ansicht' => $this->overview ? 'uebersicht' : null,
+            'vorschau' => $this->preview ? '1' : null,
         ], static fn ($value): bool => $value !== null);
     }
 

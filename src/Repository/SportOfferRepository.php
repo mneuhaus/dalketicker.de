@@ -34,10 +34,15 @@ class SportOfferRepository extends ServiceEntityRepository
         return $now->modify(sprintf('-%d days', self::STALE_AFTER_DAYS));
     }
 
-    /** @return list<SportOffer> what the public listing shows, by weekday and time */
-    public function findListed(Region $region, SportFilter $filter, \DateTimeImmutable $now): array
+    /**
+     * What the listing shows, by weekday and time: the published offers, and
+     * for an admin's preview also those that wait for a yes.
+     *
+     * @return list<SportOffer>
+     */
+    public function findListed(Region $region, SportFilter $filter, \DateTimeImmutable $now, bool $withPending = false): array
     {
-        $qb = $this->listed($region, $now)->addSelect('p');
+        $qb = $this->listed($region, $now, $withPending)->addSelect('p');
         $this->applyFilter($qb, $filter);
 
         return array_values($qb
@@ -59,9 +64,9 @@ class SportOfferRepository extends ServiceEntityRepository
      *
      * @return array<string, int> sport slug => count
      */
-    public function sportCounts(Region $region, SportFilter $filter, \DateTimeImmutable $now): array
+    public function sportCounts(Region $region, SportFilter $filter, \DateTimeImmutable $now, bool $withPending = false): array
     {
-        $qb = $this->listed($region, $now)->select('o.sport AS sport, COUNT(o.id) AS n')->groupBy('o.sport');
+        $qb = $this->listed($region, $now, $withPending)->select('o.sport AS sport, COUNT(o.id) AS n')->groupBy('o.sport');
         $this->applyFilter($qb, $filter, withSport: false);
 
         $counts = [];
@@ -73,17 +78,17 @@ class SportOfferRepository extends ServiceEntityRepository
     }
 
     /** @return list<string> the towns that have listed offers */
-    public function cities(Region $region, \DateTimeImmutable $now): array
+    public function cities(Region $region, \DateTimeImmutable $now, bool $withPending = false): array
     {
-        $rows = $this->listed($region, $now)->select('DISTINCT o.city AS city')->orderBy('o.city', 'ASC')->getQuery()->getArrayResult();
+        $rows = $this->listed($region, $now, $withPending)->select('DISTINCT o.city AS city')->orderBy('o.city', 'ASC')->getQuery()->getArrayResult();
 
         return array_values(array_filter(array_column($rows, 'city')));
     }
 
     /** @return list<array{slug: string, name: string, n: int}> the providers that have listed offers */
-    public function providers(Region $region, \DateTimeImmutable $now): array
+    public function providers(Region $region, \DateTimeImmutable $now, bool $withPending = false): array
     {
-        $rows = $this->listed($region, $now)
+        $rows = $this->listed($region, $now, $withPending)
             ->select('p.slug AS slug, p.name AS name, COUNT(o.id) AS n')
             ->groupBy('p.slug, p.name')
             ->orderBy('p.name', 'ASC')
@@ -175,17 +180,22 @@ class SportOfferRepository extends ServiceEntityRepository
         return $counts;
     }
 
-    private function listed(Region $region, \DateTimeImmutable $now): QueryBuilder
+    private function listed(Region $region, \DateTimeImmutable $now, bool $withPending = false): QueryBuilder
     {
-        return $this->createQueryBuilder('o')
+        $qb = $this->createQueryBuilder('o')
             ->innerJoin('o.provider', 'p')
             ->andWhere('p.region = :region')
             ->andWhere('p.enabled = true')
-            ->andWhere('o.status = :published')
-            ->andWhere('o.lastConfirmedAt >= :staleBefore')
             ->setParameter('region', $region)
             ->setParameter('published', SportOffer::STATUS_PUBLISHED)
             ->setParameter('staleBefore', self::staleBefore($now));
+
+        $shown = 'o.status = :published AND o.lastConfirmedAt >= :staleBefore';
+        if ($withPending) {
+            return $qb->andWhere('('.$shown.') OR o.status = :pending')->setParameter('pending', SportOffer::STATUS_PENDING);
+        }
+
+        return $qb->andWhere($shown);
     }
 
     private function applyFilter(QueryBuilder $qb, SportFilter $filter, bool $withSport = true): void

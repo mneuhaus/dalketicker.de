@@ -62,6 +62,53 @@ final class PageTextTest extends TestCase
         self::assertStringNotContainsString('555', $text);
     }
 
+    public function testThePeopleAPageNamesAsContactsAreTakenOutEverywhere(): void
+    {
+        $text = PageText::redact(implode("\n", [
+            '| Abteilung | Kurs | Tag | Startzeit | Ansprechpartner | Telefon',
+            '| Badminton | Erwachsene | Montag | 19:00 Uhr | Erika Beispiel | 0171-5550123',
+            '',
+            'Bodyforming',
+            'Übungsleiterin',
+            'Max Mustermann, Tel. 05241 555 0123',
+            'Zusatzinformationen: Die Kurse von Max Mustermann (Mo, Do) sind ausgebucht.',
+            'Trainer: Petra Muster-Meier',
+            'Leitung',
+            'Dienstag 18:00 – 19:00 Halle 1',
+        ]));
+
+        foreach (['Erika', 'Beispiel', 'Mustermann', 'Petra', 'Muster-Meier', '555'] as $personal) {
+            self::assertStringNotContainsString($personal, $text);
+        }
+        self::assertStringContainsString('| Badminton | Erwachsene | Montag | 19:00 Uhr | [Name] | [Name]', $text, 'the offer itself stays, both contact columns go');
+        self::assertStringContainsString("Übungsleiterin\n[Kontakt]", $text);
+        self::assertStringContainsString('Die Kurse von [Name] (Mo, Do) sind ausgebucht.', $text);
+        self::assertStringContainsString('Trainer: [Name]', $text);
+        self::assertStringContainsString("Leitung\nDienstag 18:00 – 19:00 Halle 1", $text, 'a schedule line is never taken for a person');
+    }
+
+    public function testAPlanWithoutContactsIsLeftAlone(): void
+    {
+        $plan = "## Tischtennis\n\n| Gruppe | Tag | Zeit\n| Erste Mannschaft | Montag | 18:00 – 19:30\n\nTurnhalle Johannesschule\nFußball Alte Herren";
+
+        self::assertSame($plan, PageText::redact($plan));
+    }
+
+    public function testKnowsWhatMustNotBeKeptFromAPage(): void
+    {
+        foreach (['Anmeldung unter 0171-5550123', 'info@verein.example', 'Kurs [Name]', 'Frau Beispiel anrufen', 'Trainer: Max Mustermann'] as $personal) {
+            self::assertTrue(PageText::containsContactData($personal), $personal);
+        }
+        foreach (['Tischtennis Erwachsene', 'Ballspiele für Herren', 'Turnhalle (alt) Grundschule - Mühlenstraße', 'Pause 23.12.–6.1.', 'Jg. 2018/19'] as $fine) {
+            self::assertFalse(PageText::containsContactData($fine), $fine);
+        }
+
+        self::assertTrue(PageText::seemsToNameAPerson('Kurse von Erika Beispiel (Mo, Do) ausgebucht'));
+        foreach (['Sommertraining, von den Osterferien bis zu den Herbstferien', 'Anmeldung bei der Geschäftsstelle', 'mit Seepferdchen', 'Leichtathletik von 12 bis 18 Jahre'] as $fine) {
+            self::assertFalse(PageText::seemsToNameAPerson($fine), $fine);
+        }
+    }
+
     public function testCountsTimeRangesInTheirCommonSpellings(): void
     {
         self::assertSame(4, PageText::timeRangeCount('Mo 18:00–19:30 | Di 9.30 - 10.30 Uhr | Mi 17.00 Uhr bis 18.00 Uhr | Do 19-20 Uhr | Fr 15:00'));

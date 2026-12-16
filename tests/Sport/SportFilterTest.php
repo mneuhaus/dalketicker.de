@@ -42,6 +42,20 @@ final class SportFilterTest extends TestCase
         self::assertSame(['ort' => 'Verl', 'gruppe' => 'wasser'], $filter->with('gruppe', 'wasser'), 'another group drops the sport');
     }
 
+    public function testHowTheListingIsLookedAtTravelsAlongButIsNoSelection(): void
+    {
+        $filter = SportFilter::fromRequest(new Request(['ansicht' => 'uebersicht', 'vorschau' => '1']));
+
+        self::assertTrue($filter->overview);
+        self::assertTrue($filter->preview);
+        self::assertTrue($filter->isEmpty(), 'nothing is narrowed down');
+        self::assertEquals(['ort' => 'Verl', 'ansicht' => 'uebersicht', 'vorschau' => '1'], $filter->with('ort', 'Verl'), 'every chip keeps the view');
+        self::assertSame(['vorschau' => '1'], $filter->with('ansicht', null));
+        self::assertTrue($filter->withoutWeekday()->overview);
+
+        self::assertFalse(SportFilter::fromRequest(new Request(['ansicht' => 'karte', 'vorschau' => 'ja']))->overview);
+    }
+
     public function testTheWholeWeekIsTheSameSelectionWithoutTheDay(): void
     {
         $filter = SportFilter::fromRequest(new Request(['ort' => 'Verl', 'tag' => '2']));
