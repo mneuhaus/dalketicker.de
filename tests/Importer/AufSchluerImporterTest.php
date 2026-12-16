@@ -85,21 +85,66 @@ final class AufSchluerImporterTest extends TestCase
         self::assertSame([], $this->import([$this->entry(event: ['is_public' => false])]));
     }
 
-    public function testAFullAnswerIsSplitIntoTwoPeriods(): void
+    public function testFollowsThePagesTheAnswerAnnounces(): void
     {
-        $full = array_fill(0, 500, $this->entry());
         $requested = [];
-        $http = new MockHttpClient(function (string $method, string $url) use (&$requested, $full): MockResponse {
+        $http = new MockHttpClient(function (string $method, string $url) use (&$requested): MockResponse {
             $requested[] = $url;
-            $times = \count($requested) === 1 ? $full : [$this->entry(time: ['id' => (string) (8000 + \count($requested))])];
+            $page = \count($requested);
 
-            return new MockResponse(json_encode(['times' => $times], \JSON_THROW_ON_ERROR));
+            return new MockResponse(json_encode([
+                'times' => [$this->entry(time: ['id' => (string) (8000 + $page)])],
+                'paging' => ['page' => $page, 'nextPage' => $page < 3],
+            ], \JSON_THROW_ON_ERROR));
         });
 
         $events = iterator_to_array((new AufSchluerImporter($http))->import($this->source()), false);
 
         self::assertCount(3, $requested);
-        self::assertSame(['auf_schluer:t8002', 'auf_schluer:t8003'], array_map(static fn (ImportedEvent $e) => $e->externalId, $events));
+        self::assertStringEndsWith('/limit:500/page:1.json', $requested[0]);
+        self::assertStringEndsWith('/limit:500/page:3.json', $requested[2]);
+        self::assertSame(
+            ['auf_schluer:t8001', 'auf_schluer:t8002', 'auf_schluer:t8003'],
+            array_map(static fn (ImportedEvent $e) => $e->externalId, $events),
+        );
+    }
+
+    public function testAFullAnswerThatDoesNotSayWhetherMoreFollowsFails(): void
+    {
+        $full = array_fill(0, 500, $this->entry());
+        $importer = new AufSchluerImporter(new MockHttpClient([new MockResponse(json_encode(['times' => $full], \JSON_THROW_ON_ERROR))]));
+
+        $this->expectException(\RuntimeException::class);
+        iterator_to_array($importer->import($this->source()), false);
+    }
+
+    public function testFewerDifferentDatesThanAnnouncedFail(): void
+    {
+        $http = new MockHttpClient(function (): MockResponse {
+            static $page = 0;
+            ++$page;
+
+            // The same date on both pages: another one got lost in between.
+            return new MockResponse(json_encode([
+                'times' => [$this->entry(time: ['id' => '8001'])],
+                'paging' => ['count' => 2, 'nextPage' => $page < 2],
+            ], \JSON_THROW_ON_ERROR));
+        });
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('announced 2 entries, 1 different');
+        iterator_to_array((new AufSchluerImporter($http))->import($this->source()), false);
+    }
+
+    public function testPagingThatNeverEndsFails(): void
+    {
+        $http = new MockHttpClient(fn (): MockResponse => new MockResponse(json_encode([
+            'times' => [$this->entry()],
+            'paging' => ['nextPage' => true],
+        ], \JSON_THROW_ON_ERROR)));
+
+        $this->expectException(\RuntimeException::class);
+        iterator_to_array((new AufSchluerImporter($http))->import($this->source()), false);
     }
 
     public function testAnUnreadableAnswerFailsInsteadOfReportingZero(): void

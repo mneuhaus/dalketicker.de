@@ -18,9 +18,10 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   /times/index/from:2026-12-09/to:2027-03-09/limit:500.json
  *
  * One entry is one date ("Time") of an event; an event with several dates
- * comes back several times. A request returns at most 500 entries and offers
- * no further page, so a full answer is split into two shorter periods instead
- * of being trusted.
+ * comes back several times. A request returns at most 500 entries; the rest
+ * follows on /page:2 and so on, announced in the answer's "paging" block. The
+ * period cannot be used to cut the list into smaller pieces: the interface
+ * ignores a "from" in the future and answers with everything up to "to".
  *
  * The interface also hands out the name, phone number and e-mail address of
  * whoever submitted an event. None of that is read: only the fields mapped
@@ -33,6 +34,8 @@ final class AufSchluerImporter implements SourceImporter
     private const TZ = 'Europe/Berlin';
     private const USER_AGENT = 'Dalketicker/1.0 (+https://dalketicker.de)';
     private const LIMIT = 500;
+    /** Far more than the calendar holds; only stops a paging loop that never ends. */
+    private const MAX_PAGES = 20;
     private const MONTHS_AHEAD = 18;
 
     /** Maps the calendar's category names onto our category slugs. */
@@ -64,8 +67,7 @@ final class AufSchluerImporter implements SourceImporter
 
         foreach ($this->fetch($from, $from->modify('+'.self::MONTHS_AHEAD.' months')) as $entry) {
             $event = $this->mapEntry($entry, \is_string($city) ? $city : 'Gütersloh', $tz);
-            // Periods overlap on their boundary day and long-running events
-            // fall into several of them.
+            // A date can come back twice when the list shifts between two pages.
             if ($event !== null && !isset($seen[(string) $event->externalId])) {
                 $seen[(string) $event->externalId] = true;
                 yield $event;
@@ -78,31 +80,63 @@ final class AufSchluerImporter implements SourceImporter
      */
     private function fetch(\DateTimeImmutable $from, \DateTimeImmutable $to): iterable
     {
-        $url = sprintf('%s/times/index/from:%s/to:%s/limit:%d.json', self::BASE_URL, $from->format('Y-m-d'), $to->format('Y-m-d'), self::LIMIT);
-        $data = json_decode($this->http->request('GET', $url, [
-            'headers' => ['User-Agent' => self::USER_AGENT, 'Accept' => 'application/json'],
-            'timeout' => 60,
-        ])->getContent(), true);
+        $ids = [];
+        for ($page = 1; $page <= self::MAX_PAGES; ++$page) {
+            $url = sprintf('%s/times/index/from:%s/to:%s/limit:%d/page:%d.json', self::BASE_URL, $from->format('Y-m-d'), $to->format('Y-m-d'), self::LIMIT, $page);
+            $data = json_decode($this->http->request('GET', $url, [
+                'headers' => ['User-Agent' => self::USER_AGENT, 'Accept' => 'application/json'],
+                'timeout' => 60,
+            ])->getContent(), true);
 
-        if (!\is_array($data) || !\is_array($data['times'] ?? null)) {
-            // Fail loudly: an unreadable answer must not look like "no events".
-            throw new \RuntimeException(sprintf('%s did not return the expected JSON.', $url));
+            if (!\is_array($data) || !\is_array($data['times'] ?? null)) {
+                // Fail loudly: an unreadable answer must not look like "no events".
+                throw new \RuntimeException(sprintf('%s did not return the expected JSON.', $url));
+            }
+
+            foreach ($data['times'] as $entry) {
+                $ids[(string) ($entry['Time']['id'] ?? '')] = true;
+                yield $entry;
+            }
+
+            if (!$this->hasNextPage($data, $url)) {
+                $this->assertComplete($data, \count($ids));
+
+                return;
+            }
         }
 
-        if (\count($data['times']) < self::LIMIT) {
-            yield from $data['times'];
+        throw new \RuntimeException(sprintf('More than %d pages of %d entries.', self::MAX_PAGES, self::LIMIT));
+    }
 
-            return;
+    /**
+     * The pages are sorted by start time only, so dates starting at the same
+     * minute can swap places between two requests: one then comes twice and
+     * another not at all. The announced total gives that away.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function assertComplete(array $data, int $received): void
+    {
+        $announced = \is_array($data['paging'] ?? null) ? ($data['paging']['count'] ?? null) : null;
+        if (\is_int($announced) && $announced !== $received) {
+            throw new \RuntimeException(sprintf('The interface announced %d entries, %d different ones arrived.', $announced, $received));
+        }
+    }
+
+    /** @param array<string, mixed> $data */
+    private function hasNextPage(array $data, string $url): bool
+    {
+        $next = \is_array($data['paging'] ?? null) ? ($data['paging']['nextPage'] ?? null) : null;
+        if (\is_bool($next)) {
+            return $next;
         }
 
-        // Full answer: there may be more than we were given.
-        $days = (int) $from->diff($to)->days;
-        if ($days < 2) {
-            throw new \RuntimeException(sprintf('More than %d entries between %s and %s.', self::LIMIT, $from->format('Y-m-d'), $to->format('Y-m-d')));
+        // No paging block: a full answer may hide more, and we cannot tell.
+        if (\count($data['times']) >= self::LIMIT) {
+            throw new \RuntimeException(sprintf('%s is full but does not say whether more follows.', $url));
         }
-        $middle = $from->modify('+'.intdiv($days, 2).' days');
-        yield from $this->fetch($from, $middle);
-        yield from $this->fetch($middle, $to);
+
+        return false;
     }
 
     /** @param array<string, mixed> $entry */
