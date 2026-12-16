@@ -236,10 +236,8 @@ final class CatalogSeeder
             // Halle (Westf.)
             'karate-dojo-halle' => ['guetersloh', 'Karate Dojo Halle', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://www.karate-dojo-halle.de/', $this->pages('https://www.karate-dojo-halle.de/', ['?page=trainingszeiten'])],
             'sc-halle' => ['guetersloh', 'SC Halle 1919', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://www.sc-halle.de/', $this->pages('https://www.sc-halle.de/', ['gymnastik'])],
-            'tg-hoerste' => ['guetersloh', 'TG Hörste', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://xn--tghrste-c1a.de/', [
-                ['https://xn--tghrste-c1a.de/verein/trainingszeiten/', null, null],
-                ['https://rothosen.de/verein/trainingszeiten/', null, null],
-            ]],
+            // The handball department's own site (rothosen.de) still shows the plan of spring 2026: not read.
+            'tg-hoerste' => ['guetersloh', 'TG Hörste', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://xn--tghrste-c1a.de/', $this->pages('https://xn--tghrste-c1a.de/', ['verein/trainingszeiten/'])],
             'dlrg-halle' => ['guetersloh', 'DLRG Ortsgruppe Halle', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://halle-we.dlrg.de/', $this->pages('https://halle-we.dlrg.de/', ['kurse-und-seminare/trainingszeiten/'])],
 
             // Borgholzhausen
