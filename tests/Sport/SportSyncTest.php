@@ -148,8 +148,9 @@ final class SportSyncTest extends TestCase
             $this->draft(title: 'F', city: 'Halle (Westf.)'),
             $this->draft(title: 'G', city: 'Halle'),
             $this->draft(title: 'H', city: 'Halle Kaunitz'),
+            $this->draft(title: 'I', city: 'Rietberg Mastholte'),
         ])['created'];
-        self::assertSame(['Rietberg', 'Halle (Westf.)', 'Verl', 'Verl'], array_map(static fn (SportOffer $o): string => $o->getCity(), $elsewhere));
+        self::assertSame(['Rietberg', 'Halle (Westf.)', 'Verl', 'Verl', 'Rietberg'], array_map(static fn (SportOffer $o): string => $o->getCity(), $elsewhere));
     }
 
     /**

@@ -212,7 +212,7 @@ final class SportSync
      * Guards the town normalizer's generous prefix matching against things
      * that are no town: "Halle 2" and "Halle Kaunitz" are sports halls, not
      * Halle (Westf.). A district name ("Sürenheide"), the town itself or the
-     * town with a suffix ("Rietberg-Mastholte") pass.
+     * town with a suffix ("Rietberg-Mastholte", "Rietberg Mastholte") pass.
      */
     private function namesTown(string $named, string $city): bool
     {
@@ -224,11 +224,14 @@ final class SportSync
         if (!str_starts_with($named, $base)) {
             return true;
         }
-        // Another town's name that is also an everyday word needs more than the bare word.
+        // Another town's name that is also an everyday word needs more than
+        // the bare word, and more than a word after it.
+        $everydayWord = $base === 'halle';
         if ($named === $base) {
-            return $base !== 'halle';
+            return !$everydayWord;
         }
+        $rest = mb_substr($named, mb_strlen($base));
 
-        return preg_match('/^(?:-|\/| \(| i\. ?w)/u', mb_substr($named, mb_strlen($base))) === 1;
+        return preg_match('/^(?:-|\/| \(| i\. ?w)/u', $rest) === 1 || (!$everydayWord && preg_match('/^ \p{L}/u', $rest) === 1);
     }
 }
