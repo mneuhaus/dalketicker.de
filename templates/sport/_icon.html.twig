@@ -1,0 +1,4 @@
+{# One sport icon: a flat Fluent Emoji from assets/sport-icons, with its colours
+   toned down (.sport-icon in app.css). Decorative, the label next to it says
+   what it is. Expects `name` (file name without .svg) and optionally `class`. #}
+<img src="{{ asset('sport-icons/' ~ name ~ '.svg') }}" alt="" width="32" height="32" loading="lazy" decoding="async" class="sport-icon {{ class|default('w-6 h-6') }}">

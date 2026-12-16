@@ -81,6 +81,12 @@
   .chip-muted {
     @apply inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium transition bg-black/5 text-ink/70 hover:bg-black/10;
   }
+  /* The sport icons are full-colour emoji drawings. Toned down they sit
+     quietly next to the text; this one number turns them up or down
+     (1 = the original colours). */
+  .sport-icon {
+    filter: saturate(0.65);
+  }
   .chip-active {
     @apply inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium transition bg-brand-600 text-white shadow-sm;
   }

@@ -7,8 +7,9 @@
 {% block title %}Sport {{ current_region.areaInPhrase }}: Training und Kurse nach Wochentag – {{ site_name }}{% endblock %}
 {% block meta_description %}Wann und wo trainiert wer {{ current_region.areaInPhrase }}? Wochenzeiten der Vereine für Fußball, Turnen, Tischtennis, Schwimmen, Laufen und mehr, nach Sportart, Ort und Wochentag.{% endblock %}
 
-{% macro chip(label, href, active, count) %}
+{% macro chip(label, href, active, count, icon) %}
     <a href="{{ href }}" {{ active ? 'aria-current="true"' }} class="{{ active ? 'chip-active' : 'chip-muted' }}">
+        {%- if icon|default(null) %}{{ include('sport/_icon.html.twig', {name: icon, class: 'w-4 h-4 -ml-0.5'}) }}{% endif -%}
         {{- label -}}
         {% if count is not null %}<span class="text-xs {{ active ? 'text-white/70' : 'text-ink/40' }}">{{ count }}</span>{% endif %}
     </a>
@@ -46,20 +47,20 @@
     <nav aria-label="Sportgruppen" class="-mx-4 px-4 mb-3 flex gap-2 overflow-x-auto pb-1 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-5 lg:grid-cols-7 sm:overflow-visible">
         {% set allActive = filter.group is null %}
         <a href="{{ path(self, filter.with('gruppe', null)|filter((v, k) => k != 'sportart')) }}" {{ allActive ? 'aria-current="true"' }}
-           class="shrink-0 w-24 sm:w-auto flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-center transition {{ allActive ? 'border-brand-600 bg-brand-600 text-white shadow-sm' : 'border-black/5 bg-white text-ink hover:border-brand-300' }}">
-            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+           class="shrink-0 w-24 sm:w-auto flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-center transition {{ allActive ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600 text-ink shadow-sm' : 'border-black/5 bg-white text-ink hover:border-brand-300' }}">
+            {{ include('sport/_icon.html.twig', {name: constant('App\\Sport\\SportCatalog::ALL_ICON'), class: 'w-8 h-8'}) }}
             <span class="text-xs font-semibold leading-tight">Alle</span>
-            <span class="text-[11px] {{ allActive ? 'text-white/70' : 'text-ink/40' }}">{{ groupCounts|reduce((sum, n) => sum + n, 0) }}</span>
+            <span class="text-[11px] {{ allActive ? 'text-brand-800' : 'text-ink/40' }}">{{ groupCounts|reduce((sum, n) => sum + n, 0) }}</span>
         </a>
         {% for slug, label in groups %}
             {% set count = groupCounts[slug] ?? 0 %}
             {% set active = filter.group == slug %}
             {% if count > 0 or active %}
                 <a href="{{ path(self, filter.with('gruppe', active ? null : slug)) }}" {{ active ? 'aria-current="true"' }}
-                   class="shrink-0 w-24 sm:w-auto flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-center transition {{ active ? 'border-brand-600 bg-brand-600 text-white shadow-sm' : 'border-black/5 bg-white text-ink hover:border-brand-300' }}">
-                    {{ include('sport/_group_icon.html.twig', {group: slug, class: 'w-7 h-7'}) }}
+                   class="shrink-0 w-24 sm:w-auto flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-center transition {{ active ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600 text-ink shadow-sm' : 'border-black/5 bg-white text-ink hover:border-brand-300' }}">
+                    {{ include('sport/_icon.html.twig', {name: sport_group_icon(slug), class: 'w-8 h-8'}) }}
                     <span class="text-xs font-semibold leading-tight">{{ label }}</span>
-                    <span class="text-[11px] {{ active ? 'text-white/70' : 'text-ink/40' }}">{{ count }}</span>
+                    <span class="text-[11px] {{ active ? 'text-brand-800' : 'text-ink/40' }}">{{ count }}</span>
                 </a>
             {% endif %}
         {% endfor %}
@@ -71,7 +72,7 @@
             {% for slug, label in sports %}
                 {% set count = sportCounts[slug] ?? 0 %}
                 {% if count > 0 or filter.sport == slug %}
-                    {{ _self.chip(label, path(self, filter.with('sportart', filter.sport == slug ? null : slug)), filter.sport == slug, count) }}
+                    {{ _self.chip(label, path(self, filter.with('sportart', filter.sport == slug ? null : slug)), filter.sport == slug, count, sport_icon(slug)) }}
                 {% endif %}
             {% endfor %}
         </div>
@@ -128,13 +129,14 @@
         {% for group, sportsOfGroup in overview %}
             <section class="mb-8" aria-labelledby="gruppe-{{ group }}">
                 <h2 id="gruppe-{{ group }}" class="mb-2 flex items-center gap-2.5 font-[family-name:var(--font-display)] text-lg font-bold text-ink">
-                    <span class="w-9 h-9 rounded-lg bg-brand-50 text-brand-800 flex items-center justify-center">{{ include('sport/_group_icon.html.twig', {group: group, class: 'w-5 h-5'}) }}</span>
+                    {{ include('sport/_icon.html.twig', {name: sport_group_icon(group), class: 'w-7 h-7'}) }}
                     {{ groups[group] }}
                 </h2>
                 <div class="bg-white rounded-2xl border border-black/5 shadow-sm divide-y divide-black/5">
                     {% for name, entry in sportsOfGroup %}
                         <div class="grid sm:grid-cols-[13rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 px-3 sm:px-4 py-3">
-                            <h3 class="font-medium text-ink leading-snug">
+                            <h3 class="font-medium text-ink leading-snug flex items-center gap-2">
+                                {{ include('sport/_icon.html.twig', {name: sport_icon(entry.sport), class: 'w-5 h-5 shrink-0'}) }}
                                 <a href="{{ path(self, filter.with('sportart', entry.sport)|filter((v, k) => k != 'ansicht') + {tag: 'woche'}) }}" class="hover:text-brand-700">{{ name }}</a>
                                 <span class="ml-1 text-xs font-normal text-ink/40">{{ entry.count }} {{ entry.count == 1 ? 'Zeit' : 'Zeiten' }}</span>
                             </h3>
@@ -206,8 +208,8 @@
                             <div class="text-base font-bold text-ink">{{ offer.startMinute|sport_clock }}</div>
                             {% if offer.endMinute is not null %}<div class="text-xs text-ink/45">bis {{ offer.endMinute|sport_clock }}</div>{% endif %}
                         </div>
-                        <span class="w-9 h-9 rounded-lg bg-brand-50 text-brand-800 flex items-center justify-center" title="{{ sport_group_label(offer.group) }}">
-                            {{ include('sport/_group_icon.html.twig', {group: offer.group, class: 'w-5 h-5'}) }}
+                        <span class="w-9 h-9 flex items-center justify-center" title="{{ offer.sportName }}">
+                            {{ include('sport/_icon.html.twig', {name: sport_icon(offer.sport), class: 'w-7 h-7'}) }}
                         </span>
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">

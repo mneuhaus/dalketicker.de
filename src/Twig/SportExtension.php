@@ -31,7 +31,9 @@ final class SportExtension extends AbstractExtension
             // in the navigation with its first published offer.
             new TwigFunction('sport_available', $this->isAvailable(...)),
             new TwigFunction('sport_review_count', $this->offers->countNeedingReview(...)),
-            new TwigFunction('sport_group_label', SportCatalog::groupLabel(...)),
+            // File names (without .svg) in assets/sport-icons.
+            new TwigFunction('sport_icon', SportCatalog::icon(...)),
+            new TwigFunction('sport_group_icon', SportCatalog::groupIcon(...)),
         ];
     }
 

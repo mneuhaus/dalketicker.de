@@ -10,7 +10,7 @@ namespace App\Sport;
  * every offer is filed under one sport from this list; whatever fits nowhere
  * goes to {@see self::OTHER} and keeps its own wording as a label. The list
  * lives in code on purpose: it is small, changes with a release and needs no
- * seeding. Each group has an icon in templates/sport/_group_icon.html.twig.
+ * seeding. Every group and every sport has an icon in assets/sport-icons.
  */
 final class SportCatalog
 {
@@ -122,6 +122,57 @@ final class SportCatalog
         ]],
     ];
 
+    /** The icon that stands for all sports together. */
+    public const ALL_ICON = 'stadium';
+
+    /**
+     * group slug => icon: a file name (without .svg) in assets/sport-icons, the
+     * flat Fluent Emoji set (MIT, see the LICENSE there).
+     *
+     * @var array<string, string>
+     */
+    private const GROUP_ICONS = [
+        'ball' => 'soccer-ball', 'rueckschlag' => 'tennis', 'turnen' => 'person-cartwheeling',
+        'fitness' => 'person-lifting-weights', 'gesundheit' => 'person-in-lotus-position', 'laufen' => 'person-running',
+        'wasser' => 'person-swimming', 'kampfsport' => 'martial-arts-uniform', 'tanz' => 'woman-dancing',
+        'rad' => 'person-biking', 'reiten' => 'horse-racing', 'zielsport' => 'bullseye',
+        'weitere' => 'sports-medal',
+    ];
+
+    /**
+     * sport slug => icon. Where no emoji shows the sport itself, one that
+     * brings it to mind does (a kangaroo for trampoline, a duck for learning
+     * to swim), and closely related sports share one.
+     *
+     * @var array<string, string>
+     */
+    private const ICONS = [
+        'fussball' => 'soccer-ball', 'handball' => 'person-playing-handball', 'basketball' => 'basketball',
+        'volleyball' => 'volleyball', 'hockey' => 'field-hockey', 'football' => 'american-football',
+        'frisbee' => 'flying-disc', 'ballspiele' => 'person-bouncing-ball', 'tennis' => 'tennis',
+        'tischtennis' => 'ping-pong', 'badminton' => 'badminton', 'squash' => 'softball',
+        'pickleball' => 'lacrosse', 'kinderturnen' => 'teddy-bear', 'turnen' => 'person-cartwheeling',
+        'gymnastik' => 'person-gesturing-ok', 'trampolin' => 'kangaroo', 'akrobatik' => 'person-juggling',
+        'fitness' => 'flexed-biceps', 'zumba' => 'musical-notes', 'kraftsport' => 'person-lifting-weights',
+        'yoga' => 'person-in-lotus-position', 'pilates' => 'person-kneeling', 'entspannung' => 'lotus',
+        'ruecken' => 'bone', 'rehasport' => 'red-heart', 'seniorensport' => 'older-person',
+        'laufen' => 'person-running', 'walking' => 'person-walking', 'gehtreff' => 'footprints',
+        'wandern' => 'hiking-boot', 'leichtathletik' => 'running-shoe', 'triathlon' => 'stopwatch',
+        'sportabzeichen' => 'sports-medal', 'schwimmen' => 'person-swimming', 'schwimmkurs' => 'duck',
+        'aquafitness' => 'water-wave', 'rettungsschwimmen' => 'ring-buoy', 'wassersport' => 'canoe',
+        'judo' => 'martial-arts-uniform', 'karate' => 'oncoming-fist', 'taekwondo' => 'leg',
+        'boxen' => 'boxing-glove', 'jujutsu' => 'martial-arts-uniform', 'aikido' => 'yin-yang',
+        'ringen' => 'person-wrestling', 'fechten' => 'person-fencing', 'kampfkunst' => 'dragon',
+        'selbstverteidigung' => 'shield', 'tanzen' => 'woman-dancing', 'kindertanz' => 'ballet-shoes',
+        'showtanz' => 'man-dancing', 'linedance' => 'cowboy-hat-face', 'radsport' => 'person-biking',
+        'einrad' => 'bicycle', 'rollsport' => 'roller-skate', 'reiten' => 'horse-racing',
+        'voltigieren' => 'horse', 'schiessen' => 'bullseye', 'bogenschiessen' => 'bow-and-arrow',
+        'darts' => 'bullseye', 'boule' => 'curling-stone', 'billard' => 'pool-8-ball',
+        'kegeln' => 'bowling', 'golf' => 'flag-in-hole', 'schach' => 'chess-pawn',
+        'tischfussball' => 'goal-net', 'klettern' => 'person-climbing', 'breitensport' => 'people-hugging',
+        'inklusionssport' => 'person-in-manual-wheelchair', 'sonstiges' => 'trophy',
+    ];
+
     /** @var array<string, string>|null normalized name => sport slug */
     private static ?array $names = null;
 
@@ -169,6 +220,16 @@ final class SportCatalog
         }
 
         return self::OTHER_GROUP;
+    }
+
+    public static function icon(string $sport): string
+    {
+        return self::ICONS[$sport] ?? self::ICONS[self::OTHER];
+    }
+
+    public static function groupIcon(string $group): string
+    {
+        return self::GROUP_ICONS[$group] ?? self::GROUP_ICONS[self::OTHER_GROUP];
     }
 
     public static function groupLabel(string $group): string

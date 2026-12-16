@@ -96,6 +96,8 @@ Off-Host-Kopie der Backups: `make deploy/backup/pull` holt das Backup-Volume
 
 - **Keine Emojis** — weder im UI/Design noch in Templates oder Commit-Messages.
   Icons als Inline-SVG (siehe `_logo.html.twig`, `event/show.html.twig`).
+  Einzige Ausnahme, von Marc am 16.12.2026 so gewählt: die Sport-Icons der
+  Sport-Rubrik (Fluent Emoji als SVG-Dateien, entsättigt, siehe dort).
 - UI-Sprache ist **Deutsch**. Datumsformatierung über die `de_*`-Twig-Filter
   (`App\Twig\GermanDateExtension`), nicht über `intl` zur Laufzeit.
 - PHP: `declare(strict_types=1)`, typed properties, Konstruktor-Injection.
@@ -136,8 +138,15 @@ stehen auf der Sportseite daneben.
   Seite mit den Zeiten, optional eine Link-Regel für PDF-Pläne mit wechselndem
   Dateinamen oder Listen über mehrere Seiten) → `SportOffer` (eine Gruppe an
   einem Wochentag zu einer Uhrzeit). Sportarten und ihre 13 Gruppen stehen im
-  Code (`App\Sport\SportCatalog`), je Gruppe ein Icon in
-  `templates/sport/_group_icon.html.twig`.
+  Code (`App\Sport\SportCatalog`), dort auch je Gruppe und je Sportart ein
+  Icon.
+- **Icons:** flache Fluent Emoji (Microsoft, MIT, Lizenztext liegt bei) als
+  SVG-Dateien in `assets/sport-icons/`, eingebunden über
+  `templates/sport/_icon.html.twig`. Die Farben sind auf 65 % Sättigung
+  gedämpft: ein Wert in `assets/styles/app.css` (`.sport-icon`). Neue Sportart:
+  Datei aus dem Paket `@iconify-json/fluent-emoji-flat` ergänzen und in
+  `SportCatalog::ICONS` eintragen; ein Test prüft, dass jede Zuordnung eine
+  Datei hat und keine Datei unbenutzt herumliegt.
 - **Abgleich** (`dalketicker:sport:check`, `App\Sport\SportChecker`):
   `SportPageFetcher` holt die Seiten (HTML oder PDF über `pdftotext`) und bildet
   eine Prüfsumme. Unverändert → nur "Stand" fortschreiben, kein KI-Aufruf.
