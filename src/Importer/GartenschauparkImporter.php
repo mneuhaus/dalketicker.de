@@ -264,6 +264,7 @@ final class GartenschauparkImporter implements SourceImporter
             categorySlug: $this->mapCategory($category, $title),
             sourceUrl: $sourceUrl,
             imageUrl: $imageUrl,
+            imageCredit: $this->imageCredit($row),
             organizer: 'Gartenschaupark Rietberg',
             externalId: $this->externalIdFrom($href),
             raw: array_filter([
@@ -404,6 +405,15 @@ final class GartenschauparkImporter implements SourceImporter
         }
 
         return self::BASE.'/'.ltrim($href, '/');
+    }
+
+    /** The photographer as captioned under the image, if the item names one. */
+    private function imageCredit(Crawler $row): ?string
+    {
+        $caption = $this->text($row, '.cyt-eventcalendar-list-item-image figcaption, .cyt-eventcalendar-list-item-image .copyright, .cyt-eventcalendar-list-item-image .caption') ?? '';
+        $caption = trim((string) preg_replace('/^(bild|foto)\s*:\s*/iu', '', $caption));
+
+        return $caption !== '' ? mb_substr($caption, 0, 255) : null;
     }
 
     private function text(Crawler $node, string $selector): ?string

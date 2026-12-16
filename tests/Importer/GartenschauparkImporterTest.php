@@ -40,6 +40,20 @@ final class GartenschauparkImporterTest extends TestCase
         self::assertSame('https://www.gartenschaupark-rietberg.de'.self::EVENT_PATH.'seifenkistenfest-101.html', $event->sourceUrl);
         self::assertSame('https://www.gartenschaupark-rietberg.de/fileadmin/_processed_/seifenkistenfest-101.jpg', $event->imageUrl);
         self::assertSame('gartenschaupark:seifenkistenfest-101', $event->externalId);
+        self::assertNull($event->imageCredit);
+    }
+
+    public function testNamesThePhotographerCaptionedUnderTheImage(): void
+    {
+        $row = str_replace(
+            ' alt="" /></a></div>',
+            ' alt="" /></a><figcaption>Foto: Erika Beispiel</figcaption></div>',
+            $this->row('2031-06-14T11:00', 'Seifenkistenfest', 'seifenkistenfest-101'),
+        );
+
+        $events = $this->import([$this->page([$row])]);
+
+        self::assertSame('Erika Beispiel', $events[0]->imageCredit);
     }
 
     public function testFollowsThePaginationAnchorsAndMergesARunAcrossPages(): void
