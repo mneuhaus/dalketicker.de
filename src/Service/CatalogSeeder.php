@@ -308,7 +308,6 @@ final class CatalogSeeder
 
             // Second round: the rest of the research list that keeps weekly
             // times on a page anyone can read, the public baths among them.
-            'rsv-guetersloh' => ['guetersloh', 'Radsportverein Gütersloh 1931', SportProvider::KIND_CLUB, 'Gütersloh', 'https://rsv-guetersloh.de/', $this->pages('https://rsv-guetersloh.de/', ['index.php?id=training'])],
             'sc-eintracht-guetersloh' => ['guetersloh', 'SC Eintracht Gütersloh', SportProvider::KIND_CLUB, 'Gütersloh', 'https://sce-guetersloh.de/', $this->pages('https://sce-guetersloh.de/', [''])],
             'sv-avenwedde' => ['guetersloh', 'SV Avenwedde 1925', SportProvider::KIND_CLUB, 'Gütersloh', 'https://sv-avenwedde.de/', $this->pages('https://sv-avenwedde.de/hallensport/', [
                 'kinderturnen/', 'damenturnen/', 'herren-freizeitsport/',
@@ -321,13 +320,14 @@ final class CatalogSeeder
                 ['https://sva-guetersloh.de/walking/', null, null],
                 ['https://sva-reha-sport.de/reha-angebote/', null, null],
             ]],
+            // The city's list of sport open to people with a disability, most of it at clubs in the neighbouring towns.
+            'inklusion-guetersloh' => ['guetersloh', 'Stadt Gütersloh: Inklusive Sportlandschaft', SportProvider::KIND_MUNICIPALITY, 'Gütersloh', 'https://www.guetersloh.de/', $this->pages('https://www.guetersloh.de/', ['de/leben-in-guetersloh/sport/sport-und-inklusion.php'])],
             'baeder-guetersloh' => ['guetersloh', 'Stadtwerke Gütersloh Bäder (Welle, Nordbad)', SportProvider::KIND_MUNICIPALITY, 'Gütersloh', 'https://www.welle-guetersloh.de/', $this->pages('https://shop.welle-guetersloh.de/', ['de/lesson_plans/list/'])],
             // The overview is a PDF whose name carries its date.
             'ksb-gehtreffs' => ['guetersloh', 'Kreissportbund Gütersloh: Gehtreffs', SportProvider::KIND_OTHER, 'Gütersloh', 'https://www.ksb-gt.de/', [
                 ['https://www.ksb-gt.de/themen/bewegt-aelter-werden/gehtreffs', 'Gehtreffs[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
             ]],
             'tanzsport-teuto' => ['guetersloh', 'Tanz-Sport Teuto', SportProvider::KIND_CLUB, 'Borgholzhausen', 'http://www.tanzsportteuto.de/', $this->pages('http://www.tanzsportteuto.de/', [''])],
-            'rheuma-liga-halle' => ['guetersloh', 'Rheuma-Liga NRW, Arbeitsgemeinschaft Halle', SportProvider::KIND_OTHER, 'Halle (Westf.)', 'https://www.rheuma-liga-nrw.de/', $this->pages('https://www.rheuma-liga-nrw.de/', ['arbeitsgemeinschaft/halle/'])],
             'lindenbad-halle' => ['guetersloh', 'Lindenbad Halle', SportProvider::KIND_MUNICIPALITY, 'Halle (Westf.)', 'https://lindenbad.de/', $this->pages('https://lindenbad.de/', ['kursangebote/', 'vereine-schulen/'])],
             'rsg-harsewinkel' => ['guetersloh', 'RSG Harsewinkel 1992', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://www.rsg-harsewinkel.de/', $this->pages('https://www.rsg-harsewinkel.de/', ['abteilungen/'])],
             'rfv-harsewinkel' => ['guetersloh', 'Reit- und Fahrverein Harsewinkel', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://www.rfv-harsewinkel.de/', [
@@ -347,13 +347,11 @@ final class CatalogSeeder
             'freibadverein-wiedenbrueck' => ['guetersloh', 'Förderverein Freibad Wiedenbrück', SportProvider::KIND_CLUB, 'Rheda-Wiedenbrück', 'https://www.freibadverein-wiedenbrueck.de/', $this->pages('https://www.freibadverein-wiedenbrueck.de/', ['kurse/'])],
             'baeder-rheda-wiedenbrueck' => ['guetersloh', 'Bäder der Stadt Rheda-Wiedenbrück', SportProvider::KIND_MUNICIPALITY, 'Rheda-Wiedenbrück', 'https://www.rheda-wiedenbrueck.de/', $this->pages('https://www.rheda-wiedenbrueck.de/', ['freizeit-tourismus/aktiv-in-rhwd/baeder/'])],
             'zrfv-rietberg-druffel' => ['guetersloh', 'ZRFV Rietberg-Druffel', SportProvider::KIND_CLUB, 'Rietberg', 'https://www.reitverein-rietberg.de/', $this->pages('https://www.reitverein-rietberg.de/', ['der-verein/reitunterricht/'])],
-            'hallenbad-rietberg' => ['guetersloh', 'Hallenbad Rietberg', SportProvider::KIND_MUNICIPALITY, 'Rietberg', 'https://www.rietberg.de/', $this->pages('https://www.rietberg.de/', ['leben-in-rietberg/sport-freizeit/hallenbad.html'])],
             'gartenschaupark-rietberg' => ['guetersloh', 'Gartenschaupark Rietberg: Sport im Park', SportProvider::KIND_MUNICIPALITY, 'Rietberg', 'https://www.gartenschaupark-rietberg.de/', $this->pages('https://www.gartenschaupark-rietberg.de/', ['unser-park/sport-im-park.html'])],
             'asg-teutoburger-wald' => ['guetersloh', 'ASG Teutoburger Wald', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://www.asgtw.de/', $this->pages('https://www.asgtw.de/', [''])],
-            'reha-gesundheitssport-shs' => ['guetersloh', 'Reha Gesundheitssport SHS (Physio Balance)', SportProvider::KIND_OTHER, 'Schloß Holte-Stukenbrock', 'https://www.physio-balance.net/', [
-                ['https://www.physio-balance.net/kursplan/', 'Kursplan[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
+            'reha-gesundheitssport-shs' => ['guetersloh', 'Reha Gesundheitssport SHS (Physio Balance)', SportProvider::KIND_OTHER, 'Schloß Holte-Stukenbrock', 'https://physio-balance.net/', [
+                ['https://physio-balance.net/kursplan/', 'Kursplan[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
             ]],
-            'tc-gruen-weiss-schloss-holte' => ['guetersloh', 'TC Grün-Weiß Schloß Holte', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://tcgwsh.de/', $this->pages('https://tcgwsh.de/', ['training'])],
             'ttsv-schloss-holte-sende' => ['guetersloh', 'TTSV Schloß Holte-Sende', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://www.ttsv-schlossholte-sende.de/', $this->pages('https://www.ttsv-schlossholte-sende.de/', [''])],
             'gartenhallenbad-shs' => ['guetersloh', 'Gartenhallenbad Schloß Holte-Stukenbrock', SportProvider::KIND_MUNICIPALITY, 'Schloß Holte-Stukenbrock', 'https://www.stadtwerke-shs.de/', $this->pages('https://www.stadtwerke-shs.de/', ['gartenhallenbad/oeffnungszeiten.html'])],
             'awo-steinhagen' => ['guetersloh', 'AWO Ortsverein Steinhagen', SportProvider::KIND_OTHER, 'Steinhagen', 'https://www.awo-ortsverein-steinhagen.de/', $this->pages('https://www.awo-ortsverein-steinhagen.de/', ['was-wann-wo/'])],
@@ -361,7 +359,6 @@ final class CatalogSeeder
                 ['https://verl.dlrg.de/informieren/trainingszeiten/', 'Hallenplan[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
             ]],
             'ttc-verl' => ['guetersloh', 'TTC 1972 Verl', SportProvider::KIND_CLUB, 'Verl', 'http://www.ttcverl.de/', $this->pages('http://www.ttcverl.de/', ['training.php'])],
-            'hallenbad-verl' => ['guetersloh', 'Verler Hallenbad', SportProvider::KIND_MUNICIPALITY, 'Verl', 'https://www.verl.de/', $this->pages('https://www.verl.de/', ['freizeit-kultur/sport/hallenbad.html'])],
             'sportfreunde-loxten' => ['guetersloh', 'Sportfreunde Loxten', SportProvider::KIND_CLUB, 'Versmold', 'https://www.sportfreunde-loxten.de/', $this->pages('https://www.sportfreunde-loxten.de/', [
                 'aerobic-gruppe', 'bauch-beine-po-ruecken-gymnastik', 'mittwochsmanner', 'freitagsmanner', 'purzelturnen', 'seniorensport',
             ])],

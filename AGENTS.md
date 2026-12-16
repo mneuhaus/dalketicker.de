@@ -153,7 +153,9 @@ stehen auf der Sportseite daneben.
   Geändert → `SportExtractor` lässt die KI alle Wochenzeiten melden (ein
   Sammelaufruf je Seite), prüft jede Meldung (bekannte Sportart, Zeit steht
   wörtlich im Seitentext, keine Kontaktdaten) und `SportSync` vergleicht in
-  Code mit dem Bestand: neu, geändert, bestätigt, fehlt.
+  Code mit dem Bestand: neu, geändert, bestätigt, fehlt. Findet eine Lesung
+  weniger als halb so viele Zeiten, wie die Seiten Zeitspannen tragen, steht das
+  als Hinweis beim Anbieter in `/admin/sport`.
 - **Freigabe:** Nichts davon ist sofort sichtbar. Neues, Änderungen und
   Wegfall warten unter `/admin/sport` auf ein Ja oder Nein. Ausnahme: Fehlt ein
   gezeigtes Angebot in zwei Läufen in Folge, wird es abgeschaltet (der zweite
@@ -174,7 +176,13 @@ stehen auf der Sportseite daneben.
   Stehen die Zeiten eines Vereins je Abteilung auf einer eigenen Seite, bekommt
   jede Seite einen eigenen Eintrag (so verlinkt jedes Angebot auf seine Seite);
   eine Link-Regel nur, wo die Adressen wechseln. Erst mit `--no-ai` zählen, ob
-  die Seite überhaupt Uhrzeiten trägt.
+  die Seite überhaupt Uhrzeiten trägt. Rasterpläne (eine Tabelle mit einer
+  Spalte je Halle oder Platz, Mannschaften als Kürzel) liest die Auslese nur
+  lückenhaft und von Lauf zu Lauf verschieden: nicht anbinden, solange es
+  dafür keinen eigenen Leser gibt. Seiten, deren Titel eine Person nennt,
+  bleiben draußen. Welche der recherchierten Quellen angebunden sind und
+  warum die übrigen nicht, steht nicht im Repo, sondern in der Recherche-Liste
+  (Spalten `stand_anbindung`, `grund`).
 - **Seite:** drei Ansichten derselben Auswahl: Wochenplan (ein Wochentag, bei
   wenigen Treffern die ganze Woche), Übersicht (`?ansicht=uebersicht`: wer
   bietet welche Sportart) und Karte (`?ansicht=karte`: die Orte des Kreises mit
