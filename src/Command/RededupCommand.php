@@ -59,6 +59,7 @@ final class RededupCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
         $dryRun = (bool) $input->getOption('dry-run');
+        $this->aiDuplicateIds = null;
         $region = null;
         $regionKey = trim((string) $input->getOption('region'));
         if ($regionKey !== '') {
@@ -107,6 +108,23 @@ final class RededupCommand extends Command
             }
             usort($group, $this->compare(...));
             $winner = $group[0];
+
+            // The group's best entry is itself merged, by an AI decision, into
+            // an event with another key (the organizer's own entry under a
+            // different title). Promoting it here would show the event twice;
+            // the whole group follows it to that canonical instead.
+            $canonical = $this->aiCanonical($winner);
+            if ($canonical !== null) {
+                foreach ($group as $e) {
+                    if ($e->getStatus() !== EventStatus::Duplicate || $e->getDuplicateOf() !== $canonical) {
+                        if (!$dryRun) {
+                            $e->setStatus(EventStatus::Duplicate)->setDuplicateOf($canonical);
+                        }
+                        ++$flips;
+                    }
+                }
+                continue;
+            }
 
             // The primary winner borrows image/text/organizer it lacks from the
             // richer (often aggregator) copies, so we keep the primary source as
@@ -284,6 +302,26 @@ final class RededupCommand extends Command
         }
 
         return $changes;
+    }
+
+    /** @var array<int, true>|null ids of events demoted by an active AI merge */
+    private ?array $aiDuplicateIds = null;
+
+    /** The published event an active AI merge hung $event on, if its key differs. */
+    private function aiCanonical(Event $event): ?Event
+    {
+        $target = $event->getDuplicateOf();
+        if ($event->getStatus() !== EventStatus::Duplicate || $target === null
+            || $target->getStatus() !== EventStatus::Published || !$target->getSource()->isEnabled()
+            || $target->getDedupKey() === $event->getDedupKey()) {
+            return null;
+        }
+
+        $this->aiDuplicateIds ??= array_fill_keys(array_map(intval(...), $this->db->fetchFirstColumn(
+            'SELECT duplicate_event_id FROM ai_dedup_decision WHERE active = true AND duplicate_event_id IS NOT NULL',
+        )), true);
+
+        return isset($this->aiDuplicateIds[(int) $event->getId()]) ? $target : null;
     }
 
     /**
