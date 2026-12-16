@@ -107,6 +107,55 @@ final class EventImporterTest extends TestCase
         self::assertSame('2026-09-10 22:00 Europe/Berlin', $existing->getEndsAt()?->format('Y-m-d H:i e'));
     }
 
+    public function testATownWithoutAVenueNameStandsInAsThePlace(): void
+    {
+        self::assertSame(['Verl', 'Verl'], $this->placeAskedFor(venueName: null, city: 'Verl'));
+    }
+
+    public function testAVenueNameIsKept(): void
+    {
+        self::assertSame(['Rathaus', 'Verl'], $this->placeAskedFor(venueName: 'Rathaus', city: 'Verl'));
+    }
+
+    public function testTheCatchAllOfTheRegionIsNoPlace(): void
+    {
+        $catchAll = $this->source->getRegion()->getDefaultCity();
+
+        self::assertSame([null, $catchAll], $this->placeAskedFor(venueName: null, city: $catchAll));
+    }
+
+    public function testAStoredEventWithoutAPlaceCatchesUpOnTheNextRun(): void
+    {
+        // Stored before the rule existed: same content, but no venue.
+        $existing = $this->existingEvent('Text');
+        $existing->setContentHash($this->placeless('Verl')->contentHash());
+
+        self::assertSame(['Verl', 'Verl'], $this->placeAskedFor(venueName: null, city: 'Verl', existing: $existing));
+    }
+
+    private function placeless(string $city): ImportedEvent
+    {
+        return new ImportedEvent(title: 'Konzert', startsAt: $this->start(), city: $city, description: 'Text', externalId: 'ext-1');
+    }
+
+    /** @return array{0?: ?string, 1?: ?string} venue name and town the importer looks a venue up with */
+    private function placeAskedFor(?string $venueName, string $city, ?Event $existing = null): array
+    {
+        $asked = [];
+        $venues = $this->createStub(VenueRepository::class);
+        $venues->method('findOrCreate')->willReturnCallback(static function (?string $name, ?string $town) use (&$asked): null {
+            $asked = [$name, $town];
+
+            return null;
+        });
+
+        $dto = $this->placeless($city);
+        $dto->venueName = $venueName;
+        $this->importer($existing ?? $this->existingEvent('Alter Text'), venues: $venues)->upsertOne($this->source, $dto);
+
+        return $asked;
+    }
+
     private function existingEvent(string $description): Event
     {
         $event = new Event('Konzert', $this->start(), $this->source);
@@ -133,13 +182,15 @@ final class EventImporterTest extends TestCase
         return new \DateTimeImmutable('2026-09-10 20:00', new \DateTimeZone('Europe/Berlin'));
     }
 
-    private function importer(Event $existing, int $aiDecisions = 0): EventImporter
+    private function importer(Event $existing, int $aiDecisions = 0, ?VenueRepository $venues = null): EventImporter
     {
         $events = $this->createStub(EventRepository::class);
         $events->method('findForUpsert')->willReturn($existing);
 
-        $venues = $this->createStub(VenueRepository::class);
-        $venues->method('findOrCreate')->willReturn(null);
+        if ($venues === null) {
+            $venues = $this->createStub(VenueRepository::class);
+            $venues->method('findOrCreate')->willReturn(null);
+        }
 
         $categories = $this->createStub(CategoryRepository::class);
         $categories->method('findBySlug')->willReturnCallback(fn (string $slug): ?Category => $this->categories[$slug] ?? null);

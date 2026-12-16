@@ -238,6 +238,14 @@ final class EventImporter
         // before it feeds the venue and the cross-source dedup key.
         $dto->city = $this->cityNormalizer->normalize($dto->city, $source->getRegion());
 
+        // The town is stored on the venue, and a venue needs a name. A source
+        // that only says "Verl" would lose even that and drop out of the place
+        // filter, so the town stands in as the place. Set before the content
+        // hash is derived: rows already stored catch up on the next run.
+        if (trim((string) $dto->venueName) === '' && $dto->city !== null && $dto->city !== $source->getRegion()->getDefaultCity()) {
+            $dto->venueName = $dto->city;
+        }
+
         // Every timestamp is stored and compared as Berlin wall-clock (the
         // columns are "timestamp without time zone", php.ini pins the zone).
         // Normalize here, before the dedup key and content hash are derived,

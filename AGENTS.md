@@ -59,8 +59,12 @@ Off-Host-Kopie der Backups: `make deploy/backup/pull` holt das Backup-Volume
 ## Betrieb (Scheduler, Backup, Locks)
 
 - **Scheduler:** Der Service `scheduler` (gleiches App-Image, `docker/cron.sh`)
-  importiert alle 3 h (`dalketicker:import --all`) und fährt nachts die
-  AI-Pflege: 03:15 `dedup-ai`, 03:45 `categorize-ai --apply`, 04:15
+  importiert alle 3 h (`dalketicker:import --all`). Quellen mit
+  `minHoursBetweenRuns` in ihrer Config (gesetzt im `CatalogSeeder`, derzeit
+  20 für Stadthalle GT, Gartenschaupark und Stadtbibliothek Rietberg, deren
+  Programm viele Abrufe kostet) lässt ein solcher Lauf aus, bis ihr letzter
+  erfolgreicher Lauf so alt ist; mit Key aufgerufen laufen sie immer. Nachts
+  fährt der Scheduler die AI-Pflege: 03:15 `dedup-ai`, 03:45 `categorize-ai --apply`, 04:15
   `summarize-ai --apply`, 04:45 `rededup`; sonntags 05:15
   `prune-unseen --apply`. Logs: `docker compose -f docker-compose.prod.yml logs scheduler`.
 - **KI:** Dedup, Kategorien, Kurzvorschau und der Spam-Filter des

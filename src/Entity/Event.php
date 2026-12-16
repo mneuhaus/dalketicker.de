@@ -292,7 +292,11 @@ class Event
     public function getDisplayLocation(): ?string
     {
         if ($this->venue !== null) {
-            return $this->venue->getName().' · '.$this->venue->getCity();
+            $name = $this->venue->getName();
+            $city = $this->venue->getCity();
+
+            // A place known only by its town carries the town as its name.
+            return $name === $city ? $name : $name.' · '.$city;
         }
 
         return $this->locationText;

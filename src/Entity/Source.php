@@ -185,6 +185,29 @@ class Source
         return $this->factsOnly || ($this->config['aggregator'] ?? false) === true;
     }
 
+    /**
+     * Hours a scheduled run leaves this source alone after a successful one
+     * (config "minHoursBetweenRuns"), null for "every run". For programmes
+     * that take dozens of requests to read and change a few times a week.
+     */
+    public function getMinHoursBetweenRuns(): ?int
+    {
+        $hours = $this->config['minHoursBetweenRuns'] ?? null;
+
+        return \is_int($hours) && $hours > 0 ? $hours : null;
+    }
+
+    /** A source that never succeeded, or whose last success is old enough, is due. */
+    public function isDueForScheduledRun(?\DateTimeImmutable $lastSuccess, \DateTimeImmutable $now): bool
+    {
+        $hours = $this->getMinHoursBetweenRuns();
+        if ($hours === null || $lastSuccess === null) {
+            return true;
+        }
+
+        return $lastSuccess <= $now->modify(sprintf('-%d hours', $hours));
+    }
+
     public function setFactsOnly(bool $factsOnly): static
     {
         $this->factsOnly = $factsOnly;

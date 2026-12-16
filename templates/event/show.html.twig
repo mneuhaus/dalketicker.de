@@ -168,7 +168,7 @@
                 {% set venueName = event.venue ? event.venue.name : event.locationText %}
                 {% set hasStreet = event.venue and event.venue.fullAddress != event.venue.city %}
                 {% set addrLine = hasStreet ? event.venue.fullAddress : (event.venue and event.venue.city != venueName ? event.venue.city : null) %}
-                {% set mapsQuery = hasStreet ? event.venue.fullAddress : (event.venue ? venueName ~ ', ' ~ event.venue.city : event.displayLocation) %}
+                {% set mapsQuery = hasStreet ? event.venue.fullAddress : (event.venue ? (addrLine ? venueName ~ ', ' ~ addrLine : venueName) : event.displayLocation) %}
                 <a href="https://www.google.com/maps/search/?api=1&query={{ mapsQuery|url_encode }}" target="_blank" rel="noopener"
                    class="group block bg-white rounded-2xl border border-black/5 shadow-sm p-5 hover:border-brand-200 hover:shadow-md transition">
                     <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/40 mb-2 flex items-center justify-between">

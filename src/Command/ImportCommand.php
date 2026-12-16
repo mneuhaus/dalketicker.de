@@ -7,8 +7,9 @@ namespace App\Command;
 use App\Entity\Region;
 use App\Entity\Source;
 use App\Importer\ImporterRegistry;
-use App\Repository\SourceRepository;
+use App\Repository\ImportRunRepository;
 use App\Repository\RegionRepository;
+use App\Repository\SourceRepository;
 use App\Service\EventImporter;
 use App\Service\ImportReport;
 use App\Service\RunLock;
@@ -29,6 +30,10 @@ use Symfony\Component\Process\Process;
  *   bin/console dalketicker:import stadt_gt wapelbad
  *   bin/console dalketicker:import paderborn/stadt_pb
  *   bin/console dalketicker:import --all-regions --workers=4
+ *
+ * With --all / --all-regions a source that sets "minHoursBetweenRuns" in its
+ * config is skipped until that long after its last successful run. Sources
+ * named by key always run.
  */
 #[AsCommand(
     name: 'dalketicker:import',
@@ -38,6 +43,7 @@ final class ImportCommand extends Command
 {
     public function __construct(
         private readonly SourceRepository $sources,
+        private readonly ImportRunRepository $runs,
         private readonly RegionRepository $regions,
         private readonly EventImporter $importer,
         private readonly ImporterRegistry $registry,
@@ -115,6 +121,9 @@ final class ImportCommand extends Command
         }
 
         $sources = $this->importableOnly($sources, $io);
+        if ($all || $allRegions) {
+            $sources = $this->dueOnly($sources, $io);
+        }
         if (!$sources) {
             $io->warning('Keine Quellen zum Importieren.');
 
@@ -207,6 +216,40 @@ final class ImportCommand extends Command
         }
 
         return $importable;
+    }
+
+    /**
+     * Leave out sources that only want reading every so many hours and had a
+     * successful run since. One whose last run failed stays due: its last
+     * success keeps ageing, so the next scheduled run tries again.
+     *
+     * @param list<Source> $sources
+     *
+     * @return list<Source>
+     */
+    private function dueOnly(array $sources, SymfonyStyle $io): array
+    {
+        $ids = array_values(array_filter(array_map(static fn (Source $s): ?int => $s->getId(), $sources)));
+        $lastSuccess = $this->runs->lastSuccessPerSource($ids);
+        $now = new \DateTimeImmutable();
+
+        $due = [];
+        foreach ($sources as $source) {
+            $last = $lastSuccess[(int) $source->getId()] ?? null;
+            if ($source->isDueForScheduledRun($last, $now)) {
+                $due[] = $source;
+                continue;
+            }
+            $io->note(sprintf(
+                '%s/%s: zuletzt am %s gelesen, läuft nur alle %d Stunden – übersprungen.',
+                $source->getRegion()->getKey(),
+                $source->getKey(),
+                $last?->format('d.m. H:i') ?? '?',
+                (int) $source->getMinHoursBetweenRuns(),
+            ));
+        }
+
+        return $due;
     }
 
     /**

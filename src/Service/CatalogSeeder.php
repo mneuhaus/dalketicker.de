@@ -459,6 +459,13 @@ final class CatalogSeeder
         $out['stadt_rietberg'][7] = ['aggregator' => true];
         // Also lists Kloster Wiedenbrück, VHS and A2 Forum dates.
         $out['flora_westfalica'][7] = ['aggregator' => true];
+        // Reading these programmes takes 46, 18 and 11 requests per run, and
+        // they change a few times a week: once a day is enough. 20 rather
+        // than 24 hours, so the 3-hourly scheduler still reaches them daily
+        // and the health check never sees a source "not run for a day".
+        foreach (['stadthalle_gt', 'gartenschaupark', 'stadtbib_rietberg'] as $key) {
+            $out[$key][7] = ['minHoursBetweenRuns' => 20];
+        }
 
         // [key => [name, type, url, importer, city, optional config]]
         $paderbornCatalog = [
