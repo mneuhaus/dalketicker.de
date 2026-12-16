@@ -3,6 +3,7 @@
    active section is highlighted by the current route. #}
 {% set route = app.request.attributes.get('_route') %}
 {% set unread = unread_contacts() %}
+{% set sportOpen = sport_review_count() %}
 {% set aiActive = route in ['admin_dedup', 'admin_categorize', 'admin_summaries'] %}
 {% set regionFilterRoutes = ['admin_imports', 'admin_stats', 'admin_dedup', 'admin_categorize', 'admin_summaries'] %}
 {% set adminRegionKey = admin_region_key|default(app.request.query.get('region') ?: current_region.key) %}
@@ -41,6 +42,11 @@
 
         <a href="{{ path('admin_stats', admin_region_params()) }}"
            class="px-2.5 py-1 rounded-lg transition {{ route == 'admin_stats' ? 'bg-brand-600 text-white' : 'text-ink/60 hover:bg-black/5' }}">Statistik</a>
+        <a href="{{ path('admin_sport') }}"
+           class="px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1.5 {{ route starts with 'admin_sport' ? 'bg-brand-600 text-white' : 'text-ink/60 hover:bg-black/5' }}">
+            Sport
+            {% if sportOpen > 0 %}<span class="min-w-4 h-4 px-1 inline-flex items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-bold">{{ sportOpen }}</span>{% endif %}
+        </a>
         <a href="{{ path('admin_contact') }}"
            class="px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1.5 {{ route == 'admin_contact' ? 'bg-brand-600 text-white' : 'text-ink/60 hover:bg-black/5' }}">
             Kontakt

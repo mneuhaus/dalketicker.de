@@ -54,6 +54,17 @@ final class SourceHealthTest extends TestCase
         self::assertNull($this->assess(['last_started_at' => null, 'last_status' => null, 'recent_runs' => 0, 'recent_seen' => 0]));
     }
 
+    public function testASportProviderIsReportedWhenItsCheckFailsOrStopsRunning(): void
+    {
+        $now = new \DateTimeImmutable('2031-03-10 07:30');
+        $row = static fn (?string $status, ?string $at, ?string $message = null): array => ['last_status' => $status, 'last_message' => $message, 'last_run_at' => $at];
+
+        self::assertNull(SourceHealth::assessSport($row(null, null), $now), 'never checked is new, not broken');
+        self::assertNull(SourceHealth::assessSport($row('unchanged', '2031-03-03 05:31:00'), $now), 'a week between checks is the schedule');
+        self::assertSame('seit 27.02. nicht mehr geprüft.', SourceHealth::assessSport($row('ok', '2031-02-27 05:31:00'), $now));
+        self::assertSame('Prüfung schlägt fehl: Die Link-Regel findet nichts mehr.', SourceHealth::assessSport($row('failed', '2031-03-10 05:31:00', 'Die Link-Regel findet nichts mehr.'), $now));
+    }
+
     /** @param array<string, mixed> $row */
     private function assess(array $row = []): ?string
     {

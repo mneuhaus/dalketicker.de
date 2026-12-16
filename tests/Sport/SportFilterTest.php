@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Sport;
+
+use App\Sport\SportFilter;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
+
+final class SportFilterTest extends TestCase
+{
+    public function testReadsTheKnownValuesAndIgnoresTheRest(): void
+    {
+        $filter = SportFilter::fromRequest(new Request([
+            'sportart' => 'tischtennis', 'ort' => ' Verl ', 'tag' => '3', 'zeit' => 'abends', 'alter' => 'jugend',
+            'geschlecht' => 'weiblich', 'anbieter' => 'tv-muster', 'q' => 'Halle',
+        ]));
+
+        self::assertSame(['rueckschlag', 'tischtennis', 'Verl', 3, 'abends', 'jugend', 'weiblich', 'tv-muster', 'Halle'],
+            [$filter->group, $filter->sport, $filter->city, $filter->weekday, $filter->daypart, $filter->audience, $filter->gender, $filter->provider, $filter->q]);
+
+        $junk = SportFilter::fromRequest(new Request(['sportart' => 'quidditch', 'gruppe' => '../etc', 'tag' => '9', 'zeit' => 'nachts', 'alter' => ['x'], 'geschlecht' => 'gemischt', 'anbieter' => 'A B', 'q' => '  ']));
+        self::assertTrue($junk->isEmpty());
+    }
+
+    public function testASportBringsItsGroupAndWinsOverAStaleOne(): void
+    {
+        $filter = SportFilter::fromRequest(new Request(['gruppe' => 'ball', 'sportart' => 'yoga']));
+
+        self::assertSame('gesundheit', $filter->group);
+        self::assertSame(['sportart' => 'yoga'], $filter->toQueryParams());
+    }
+
+    public function testAChipLinksToTheSameSelectionWithOneThingChanged(): void
+    {
+        $filter = SportFilter::fromRequest(new Request(['sportart' => 'tischtennis', 'ort' => 'Verl']));
+
+        self::assertSame(['sportart' => 'tischtennis', 'ort' => 'Verl', 'tag' => 2], $filter->with('tag', 2));
+        self::assertSame(['sportart' => 'tischtennis'], $filter->with('ort', null));
+        self::assertSame(['ort' => 'Verl', 'gruppe' => 'rueckschlag'], $filter->with('sportart', null), 'dropping the sport falls back to its group');
+        self::assertSame(['ort' => 'Verl', 'gruppe' => 'wasser'], $filter->with('gruppe', 'wasser'), 'another group drops the sport');
+    }
+
+    public function testTheWholeWeekIsTheSameSelectionWithoutTheDay(): void
+    {
+        $filter = SportFilter::fromRequest(new Request(['ort' => 'Verl', 'tag' => '2']));
+
+        self::assertNull($filter->withoutWeekday()->weekday);
+        self::assertSame('Verl', $filter->withoutWeekday()->city);
+    }
+}

@@ -8,6 +8,8 @@ use App\Entity\Category;
 use App\Entity\Event;
 use App\Entity\Region;
 use App\Entity\Source;
+use App\Entity\SportPage;
+use App\Entity\SportProvider;
 use App\Entity\Venue;
 use App\Enum\EventStatus;
 use App\Enum\SourceType;
@@ -15,6 +17,8 @@ use App\Repository\CategoryRepository;
 use App\Repository\EventRepository;
 use App\Repository\RegionRepository;
 use App\Repository\SourceRepository;
+use App\Repository\SportProviderRepository;
+use App\Sport\SportPageFetcher;
 use App\Repository\VenueRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Clock\ClockInterface;
@@ -56,6 +60,7 @@ final class CatalogSeeder
         private readonly CategoryRepository $categoryRepo,
         private readonly RegionRepository $regionRepo,
         private readonly SourceRepository $sourceRepo,
+        private readonly SportProviderRepository $sportProviderRepo,
         private readonly VenueRepository $venueRepo,
         private readonly EventRepository $eventRepo,
         private readonly SluggerInterface $slugger,
@@ -126,7 +131,60 @@ final class CatalogSeeder
             $this->sources[$key] = $source;
         }
 
+        $this->seedSportProviders();
+
         $this->em->flush();
+    }
+
+    /**
+     * The providers of the sport section and the pages their training times
+     * are read from. Like the sources: name, town and pages follow this list
+     * on every seed, "enabled" is only set for a new provider.
+     */
+    private function seedSportProviders(): void
+    {
+        foreach ($this->sportProviderDefs() as $slug => [$regionKey, $name, $kind, $city, $website, $pages]) {
+            $region = $this->regions[$regionKey] ?? $this->regionRepo->findByKey($regionKey);
+            if ($region === null) {
+                throw new \RuntimeException(sprintf('Region "%s" for sport provider "%s" is not configured.', $regionKey, $slug));
+            }
+            $provider = $this->sportProviderRepo->findBySlug($slug, $region) ?? new SportProvider($region, $slug, $name, $city);
+            $provider->setName($name)->setKind($kind)->setCity($city)->setWebsite($website);
+            foreach ($pages as [$url, $followPattern, $followMode]) {
+                ($provider->findPage($url) ?? new SportPage($provider, $url))->setFollow($followPattern, $followMode);
+            }
+            $this->em->persist($provider);
+        }
+    }
+
+    /**
+     * The pilot: five clubs in five towns, each publishing its whole programme
+     * in another form (cards, a table, running text, a PDF, a club platform).
+     *
+     * @return array<string, array{0: string, 1: string, 2: string, 3: string, 4: string, 5: list<array{0: string, 1: ?string, 2: ?string}>}>
+     *                                                                                                                                  slug => [region, name, kind, town, website, [[page, link rule, link mode]]]
+     */
+    private function sportProviderDefs(): array
+    {
+        return [
+            'fc-greffen' => ['guetersloh', 'FC Greffen 1946', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://www.fc-greffen.de/', [
+                ['https://www.fc-greffen.de/sport/', null, null],
+            ]],
+            'victoria-clarholz' => ['guetersloh', 'TSV Victoria Clarholz', SportProvider::KIND_CLUB, 'Herzebrock-Clarholz', 'https://victoria-clarholz.de/', [
+                ['https://victoria-clarholz.de/index.php?id=663', null, null],
+            ]],
+            'tv-verl' => ['guetersloh', 'TV Verl von 1912', SportProvider::KIND_CLUB, 'Verl', 'https://tv-verl.de/', [
+                ['https://tv-verl.de/sportangebote/', null, null],
+            ]],
+            // The plan is a PDF whose file name carries its month.
+            'tv-werther' => ['guetersloh', 'TV Werther 04', SportProvider::KIND_CLUB, 'Werther (Westf.)', 'https://www.tv-werther.de/', [
+                ['https://www.tv-werther.de/index.php/uebungsplan.html', 'Ue-?plan[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
+            ]],
+            // The offer search spreads over several pages.
+            'sv-spexard' => ['guetersloh', 'SV Spexard 1950', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.svspexard.de/', [
+                ['https://www.svspexard.de/de/sportangebot/deinen-sport-finden/sportsuche/', 'Special_Club_SearchList108_page=\d+', SportPageFetcher::FOLLOW_ALL],
+            ]],
+        ];
     }
 
     /** Create demo venues + events (throwaway content for the test run). Idempotent. */

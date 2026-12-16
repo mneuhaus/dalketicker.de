@@ -97,6 +97,24 @@ parameters:
 			path: src/Entity/Source.php
 
 		-
+			message: '#^Property App\\Entity\\SportOffer\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/SportOffer.php
+
+		-
+			message: '#^Property App\\Entity\\SportPage\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/SportPage.php
+
+		-
+			message: '#^Property App\\Entity\\SportProvider\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/SportProvider.php
+
+		-
 			message: '#^Property App\\Entity\\User\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
 			identifier: property.unusedType
 			count: 1

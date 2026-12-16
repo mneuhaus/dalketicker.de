@@ -107,6 +107,19 @@ final class CityNormalizer
         return $raw;
     }
 
+    /** Whether $name is one of the region's municipalities in its canonical spelling (not its catch-all). */
+    public function isMunicipality(string $name, ?Region $region = null): bool
+    {
+        if ($region !== null && $name === $region->getDefaultCity()) {
+            return false;
+        }
+        if ($region !== null && \in_array($name, $region->getCities(), true)) {
+            return true;
+        }
+
+        return ($region === null || $region->getKey() === 'guetersloh') && isset(self::CANON[$name]) && $name !== 'Kreis Gütersloh';
+    }
+
     private function key(string $s): string
     {
         $s = mb_strtolower($s);

@@ -1,0 +1,103 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Sport – {{ site_name }}{% endblock %}
+
+{% block subheader %}{{ include('admin/_nav.html.twig') }}{% endblock %}
+
+{% block body %}
+    {% set statusLabels = {published: 'gezeigt', pending: 'wartet', rejected: 'abgelehnt', gone: 'weg'} %}
+    {% set dayNames = constant('App\\Entity\\SportOffer::WEEKDAYS') %}
+
+    <h1 class="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight text-ink mb-2">Sport</h1>
+    <p class="text-sm text-ink/50 mb-6 max-w-3xl">Jeden Montag werden die Seiten der Anbieter geprüft. Was dort neu ist, sich geändert hat oder fehlt, wartet hier auf dein Ja oder Nein. Erst danach sehen es Besucher. Fehlt ein Angebot zweimal in Folge, wird es von selbst abgeschaltet.</p>
+
+    {% for msg in app.flashes('success') %}<div class="rounded-xl bg-emerald-50 text-emerald-800 text-sm px-3 py-2 mb-4">{{ msg }}</div>{% endfor %}
+
+    {% if providers is empty %}
+        <div class="text-center py-16 text-ink/50 border border-dashed border-black/10 rounded-2xl">
+            <p class="font-medium text-ink/70">Noch kein Anbieter angelegt.</p>
+        </div>
+    {% endif %}
+
+    <div class="space-y-4">
+        {% for provider in providers %}
+            {% set open = review[provider.id] ?? [] %}
+            {% set count = counts[provider.id] ?? {} %}
+            <section id="anbieter-{{ provider.id }}" class="bg-white rounded-2xl border border-black/5 shadow-sm p-4 scroll-mt-32 {{ provider.enabled ? '' : 'opacity-60' }}">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2 class="font-semibold text-ink">{{ provider.name }} <span class="font-normal text-ink/40">· {{ provider.kindLabel }} · {{ provider.city }}</span></h2>
+                        <p class="mt-1 text-sm">
+                            {% if provider.lastStatus == 'failed' %}
+                                <span class="rounded-full bg-rose-100 text-rose-800 px-2 py-0.5 text-xs font-medium">Fehler</span>
+                            {% elseif provider.lastStatus == 'ok' %}
+                                <span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs font-medium">gelesen</span>
+                            {% elseif provider.lastStatus == 'unchanged' %}
+                                <span class="rounded-full bg-black/5 text-ink/60 px-2 py-0.5 text-xs font-medium">unverändert</span>
+                            {% else %}
+                                <span class="rounded-full bg-amber-100 text-amber-900 px-2 py-0.5 text-xs font-medium">noch nie geprüft</span>
+                            {% endif %}
+                            {% if provider.lastRunAt %}<span class="text-ink/40 text-xs">{{ provider.lastRunAt|de_date }} {{ provider.lastRunAt|date('H:i') }}</span>{% endif %}
+                            <span class="text-ink/60">{{ provider.lastMessage }}</span>
+                        </p>
+                        <p class="mt-1 text-xs text-ink/50">
+                            {% for status, label in statusLabels %}{% if count[status] ?? 0 %}<span class="mr-3">{{ count[status] }} {{ label }}</span>{% endif %}{% endfor %}
+                            {% for page in provider.pages %}<a href="{{ page.url }}" target="_blank" rel="noopener" class="text-brand-700 hover:underline break-all">{{ page.url }}</a>{% if page.followPattern %} <span class="text-ink/40">(folgt Links: {{ page.followPattern }})</span>{% endif %}{% endfor %}
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        {% if open is not empty %}
+                            <form method="post" action="{{ path('admin_sport_accept_all', {id: provider.id}) }}" onsubmit="return confirm('Alle {{ open|length }} Einträge von {{ provider.name|e('js') }} übernehmen?')">
+                                <input type="hidden" name="_token" value="{{ csrf_token('sport_accept_all') }}">
+                                <button class="rounded-lg bg-brand-600 text-white text-sm font-medium px-3 py-1.5 hover:bg-brand-700 transition">Alle {{ open|length }} übernehmen</button>
+                            </form>
+                        {% endif %}
+                        <form method="post" action="{{ path('admin_sport_toggle', {id: provider.id}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('sport_toggle') }}">
+                            <button class="rounded-lg border border-black/10 text-sm text-ink/70 px-3 py-1.5 hover:bg-black/5 transition">{{ provider.enabled ? 'Abschalten' : 'Einschalten' }}</button>
+                        </form>
+                    </div>
+                </div>
+
+                {% if open is not empty %}
+                    <details class="mt-3" {{ open|length <= 15 ? 'open' }}>
+                        <summary class="cursor-pointer text-sm font-medium text-brand-700 hover:underline">{{ open|length }} {{ open|length == 1 ? 'Eintrag wartet' : 'Einträge warten' }}</summary>
+                        <ul class="mt-2 divide-y divide-black/5 border-t border-black/5">
+                            {% for offer in open %}
+                                <li class="py-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5 text-sm">
+                                    <div class="min-w-0 flex-1">
+                                        {% if offer.removalProposed %}
+                                            <span class="rounded-full bg-rose-100 text-rose-800 px-2 py-0.5 text-xs font-medium">fehlt auf der Seite</span>
+                                        {% elseif offer.proposedChange is not null %}
+                                            <span class="rounded-full bg-amber-100 text-amber-900 px-2 py-0.5 text-xs font-medium">geändert</span>
+                                        {% else %}
+                                            <span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs font-medium">neu</span>
+                                        {% endif %}
+                                        <span class="font-medium text-ink">{{ offer.title }}</span>
+                                        <span class="text-ink/50">{{ offer.sportName }}</span>
+                                        <div class="text-ink/70">
+                                            {{ dayNames[offer.weekday] }} {{ offer.timeLabel }} · {{ offer.placeLabel }}
+                                            {%- for badge in [offer.ageLabel, offer.genderLabel, offer.course ? 'Kurs' : null]|filter(b => b) %} · {{ badge }}{% endfor %}
+                                        </div>
+                                        {% if offer.note %}<div class="text-xs text-ink/50">{{ offer.note }}</div>{% endif %}
+                                        {% for line in offer.proposedChangeLines %}<div class="text-xs text-amber-900">{{ line }}</div>{% endfor %}
+                                    </div>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <form method="post" action="{{ path('admin_sport_offer', {id: offer.id, decision: 'accept'}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('sport_offer') }}">
+                                            <button class="rounded-lg bg-brand-600 text-white text-xs font-medium px-2.5 py-1 hover:bg-brand-700 transition">{{ offer.removalProposed ? 'Abschalten' : 'Übernehmen' }}</button>
+                                        </form>
+                                        <form method="post" action="{{ path('admin_sport_offer', {id: offer.id, decision: 'reject'}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('sport_offer') }}">
+                                            <button class="rounded-lg border border-black/10 text-xs text-ink/70 px-2.5 py-1 hover:bg-black/5 transition">{{ offer.removalProposed ? 'Behalten' : 'Ablehnen' }}</button>
+                                        </form>
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                {% endif %}
+            </section>
+        {% endfor %}
+    </div>
+{% endblock %}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Repository\EventRepository;
+use App\Repository\SportOfferRepository;
 use App\Service\RegionContext;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,11 +22,12 @@ final class SitemapController extends AbstractController
     }
 
     #[Route('/sitemap.xml', name: 'sitemap_xml', methods: ['GET'])]
-    public function sitemap(EventRepository $events): Response
+    public function sitemap(EventRepository $events, SportOfferRepository $sport): Response
     {
         $region = $this->regions->current();
         $xml = $this->renderView('sitemap.xml.twig', [
             'events' => $events->findForSitemap(region: $region),
+            'sport' => $sport->countListed($region, new \DateTimeImmutable()) > 0,
         ]);
 
         $response = new Response($xml, Response::HTTP_OK, ['Content-Type' => 'application/xml; charset=utf-8']);

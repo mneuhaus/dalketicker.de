@@ -9,6 +9,11 @@ FROM dunglas/frankenphp:1-php8.4
 RUN install-php-extensions \
     pdo_pgsql pgsql intl opcache zip gd apcu
 
+# pdftotext: the sport check reads training plans that clubs publish as PDF.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends poppler-utils \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY docker/php.ini /usr/local/etc/php/conf.d/app.ini
 # Prod-only override (zz- sorts after app.ini): the code is baked into the
 # image, so never stat source files for changes — dev keeps validate_timestamps=1

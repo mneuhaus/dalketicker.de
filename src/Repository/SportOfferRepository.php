@@ -1,0 +1,223 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repository;
+
+use App\Entity\Region;
+use App\Entity\SportOffer;
+use App\Entity\SportProvider;
+use App\Sport\SportCatalog;
+use App\Sport\SportFilter;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
+use Doctrine\Persistence\ManagerRegistry;
+
+/**
+ * @extends ServiceEntityRepository<SportOffer>
+ */
+class SportOfferRepository extends ServiceEntityRepository
+{
+    /**
+     * A wrong training time is worse than none: an offer no check could
+     * confirm for this long drops out of the listing until it is seen again.
+     */
+    public const STALE_AFTER_DAYS = 60;
+
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, SportOffer::class);
+    }
+
+    public static function staleBefore(\DateTimeImmutable $now): \DateTimeImmutable
+    {
+        return $now->modify(sprintf('-%d days', self::STALE_AFTER_DAYS));
+    }
+
+    /** @return list<SportOffer> what the public listing shows, by weekday and time */
+    public function findListed(Region $region, SportFilter $filter, \DateTimeImmutable $now): array
+    {
+        $qb = $this->listed($region, $now)->addSelect('p');
+        $this->applyFilter($qb, $filter);
+
+        return array_values($qb
+            ->orderBy('o.weekday', 'ASC')
+            ->addOrderBy('o.startMinute', 'ASC')
+            ->addOrderBy('o.title', 'ASC')
+            ->getQuery()
+            ->getResult());
+    }
+
+    public function countListed(Region $region, \DateTimeImmutable $now): int
+    {
+        return (int) $this->listed($region, $now)->select('COUNT(o.id)')->getQuery()->getSingleScalarResult();
+    }
+
+    /**
+     * How many listed offers each sport has under the given filter, ignoring
+     * the filter's own sport and group: the numbers next to the sport chips.
+     *
+     * @return array<string, int> sport slug => count
+     */
+    public function sportCounts(Region $region, SportFilter $filter, \DateTimeImmutable $now): array
+    {
+        $qb = $this->listed($region, $now)->select('o.sport AS sport, COUNT(o.id) AS n')->groupBy('o.sport');
+        $this->applyFilter($qb, $filter, withSport: false);
+
+        $counts = [];
+        foreach ($qb->getQuery()->getArrayResult() as $row) {
+            $counts[(string) $row['sport']] = (int) $row['n'];
+        }
+
+        return $counts;
+    }
+
+    /** @return list<string> the towns that have listed offers */
+    public function cities(Region $region, \DateTimeImmutable $now): array
+    {
+        $rows = $this->listed($region, $now)->select('DISTINCT o.city AS city')->orderBy('o.city', 'ASC')->getQuery()->getArrayResult();
+
+        return array_values(array_filter(array_column($rows, 'city')));
+    }
+
+    /** @return list<array{slug: string, name: string, n: int}> the providers that have listed offers */
+    public function providers(Region $region, \DateTimeImmutable $now): array
+    {
+        $rows = $this->listed($region, $now)
+            ->select('p.slug AS slug, p.name AS name, COUNT(o.id) AS n')
+            ->groupBy('p.slug, p.name')
+            ->orderBy('p.name', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(static fn (array $row): array => ['slug' => (string) $row['slug'], 'name' => (string) $row['name'], 'n' => (int) $row['n']], $rows);
+    }
+
+    /** @return list<SportOffer> every offer of the provider, whatever its status */
+    public function findForProvider(SportProvider $provider): array
+    {
+        return $this->findBy(['provider' => $provider], ['id' => 'ASC']);
+    }
+
+    public function countPublished(SportProvider $provider): int
+    {
+        return $this->count(['provider' => $provider, 'status' => SportOffer::STATUS_PUBLISHED]);
+    }
+
+    /**
+     * Whether the last check missed a published offer once. The next check
+     * then reads the page again even if it did not change, so a removal is
+     * always seen twice before the offer is taken down.
+     */
+    public function hasUnconfirmedRemoval(SportProvider $provider): bool
+    {
+        return (int) $this->createQueryBuilder('o')
+            ->select('COUNT(o.id)')
+            ->andWhere('o.provider = :provider')
+            ->andWhere('o.status = :published')
+            ->andWhere('o.missingRuns > 0')
+            ->setParameter('provider', $provider)
+            ->setParameter('published', SportOffer::STATUS_PUBLISHED)
+            ->getQuery()
+            ->getSingleScalarResult() > 0;
+    }
+
+    /** @return list<SportOffer> what waits for an admin: new offers, proposed changes and removals */
+    public function findNeedingReview(?Region $region = null): array
+    {
+        $qb = $this->createQueryBuilder('o')
+            ->innerJoin('o.provider', 'p')
+            ->addSelect('p')
+            ->andWhere('o.status = :pending OR (o.status = :published AND o.proposed IS NOT NULL)')
+            ->setParameter('pending', SportOffer::STATUS_PENDING)
+            ->setParameter('published', SportOffer::STATUS_PUBLISHED)
+            ->orderBy('p.name', 'ASC')
+            ->addOrderBy('o.sport', 'ASC')
+            ->addOrderBy('o.title', 'ASC')
+            ->addOrderBy('o.weekday', 'ASC')
+            ->addOrderBy('o.startMinute', 'ASC');
+        if ($region !== null) {
+            $qb->andWhere('p.region = :region')->setParameter('region', $region);
+        }
+
+        return array_values($qb->getQuery()->getResult());
+    }
+
+    public function countNeedingReview(): int
+    {
+        return (int) $this->createQueryBuilder('o')
+            ->select('COUNT(o.id)')
+            ->andWhere('o.status = :pending OR (o.status = :published AND o.proposed IS NOT NULL)')
+            ->setParameter('pending', SportOffer::STATUS_PENDING)
+            ->setParameter('published', SportOffer::STATUS_PUBLISHED)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
+     * Counts per provider and status, for the admin overview.
+     *
+     * @return array<int, array<string, int>> provider id => status => count
+     */
+    public function statusCounts(): array
+    {
+        $rows = $this->createQueryBuilder('o')
+            ->select('IDENTITY(o.provider) AS pid, o.status AS status, COUNT(o.id) AS n')
+            ->groupBy('o.provider, o.status')
+            ->getQuery()
+            ->getArrayResult();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(int) $row['pid']][(string) $row['status']] = (int) $row['n'];
+        }
+
+        return $counts;
+    }
+
+    private function listed(Region $region, \DateTimeImmutable $now): QueryBuilder
+    {
+        return $this->createQueryBuilder('o')
+            ->innerJoin('o.provider', 'p')
+            ->andWhere('p.region = :region')
+            ->andWhere('p.enabled = true')
+            ->andWhere('o.status = :published')
+            ->andWhere('o.lastConfirmedAt >= :staleBefore')
+            ->setParameter('region', $region)
+            ->setParameter('published', SportOffer::STATUS_PUBLISHED)
+            ->setParameter('staleBefore', self::staleBefore($now));
+    }
+
+    private function applyFilter(QueryBuilder $qb, SportFilter $filter, bool $withSport = true): void
+    {
+        if ($withSport && $filter->sport !== null) {
+            $qb->andWhere('o.sport = :sport')->setParameter('sport', $filter->sport);
+        } elseif ($withSport && $filter->group !== null) {
+            $qb->andWhere('o.sport IN (:sports)')->setParameter('sports', SportCatalog::sportsIn($filter->group));
+        }
+        if ($filter->city !== null) {
+            $qb->andWhere('o.city = :city')->setParameter('city', $filter->city);
+        }
+        if ($filter->weekday !== null) {
+            $qb->andWhere('o.weekday = :weekday')->setParameter('weekday', $filter->weekday);
+        }
+        if ($filter->daypart !== null) {
+            [, $from, $before] = SportFilter::DAYPARTS[$filter->daypart];
+            $qb->andWhere('o.startMinute >= :from AND o.startMinute < :before')->setParameter('from', $from)->setParameter('before', $before);
+        }
+        if ($filter->audience !== null) {
+            // The keys are whole words none of which contains another.
+            $qb->andWhere('o.audiences LIKE :audience')->setParameter('audience', '%'.$filter->audience.'%');
+        }
+        if ($filter->gender !== null) {
+            $qb->andWhere('o.gender = :gender')->setParameter('gender', $filter->gender);
+        }
+        if ($filter->provider !== null) {
+            $qb->andWhere('p.slug = :provider')->setParameter('provider', $filter->provider);
+        }
+        if ($filter->q !== null) {
+            $qb->andWhere('LOWER(o.title) LIKE :q OR LOWER(o.sportLabel) LIKE :q OR LOWER(o.location) LIKE :q OR LOWER(p.name) LIKE :q OR LOWER(o.note) LIKE :q')
+                ->setParameter('q', '%'.addcslashes(mb_strtolower($filter->q), '%_\\').'%');
+        }
+    }
+}

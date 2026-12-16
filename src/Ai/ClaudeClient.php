@@ -45,11 +45,13 @@ final class ClaudeClient
     /**
      * Ask the model to work through $user and report via $tool.
      *
-     * @param array{name: string, description: string, inputSchema: array<string, mixed>} $tool
+     * @param array{name: string, description: string, inputSchema: array<string, mixed>, strict?: bool} $tool
      * @param string $task       short label for the log ("dedup", "categorize", …)
      * @param int    $maxRetries retries on 429/5xx/connection errors (with
      *                           backoff, honouring Retry-After); 0 for calls
      *                           that run inside a web request
+     * @param string $effort     "low" for the nightly passes over short event texts;
+     *                           reading a whole page may ask for more
      *
      * @return list<array<string, mixed>> the input of every call to $tool, in order
      *
@@ -57,7 +59,7 @@ final class ClaudeClient
      * @throws AiUnavailableException when the API is unreachable, errors out,
      *                                or the answer was cut off
      */
-    public function callTool(string $task, string $system, string $user, array $tool, int $maxTokens, float $timeout, int $maxRetries = 2): array
+    public function callTool(string $task, string $system, string $user, array $tool, int $maxTokens, float $timeout, int $maxRetries = 2, string $effort = 'low'): array
     {
         try {
             $message = $this->client()->messages->create(
@@ -68,7 +70,7 @@ final class ClaudeClient
                 tools: [$tool],
                 // Sorting and summarizing short event texts needs no deep
                 // reasoning; low effort keeps the nightly passes cheap.
-                outputConfig: ['effort' => 'low'],
+                outputConfig: ['effort' => $effort],
                 requestOptions: RequestOptions::with(maxRetries: $maxRetries, transporter: $this->transporter($timeout)),
             );
         } catch (APIStatusException $e) {

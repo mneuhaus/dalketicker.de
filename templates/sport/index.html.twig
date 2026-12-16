@@ -1,0 +1,208 @@
+{% extends 'base.html.twig' %}
+
+{# The sport section reads like a hall plan: pick a sport, pick a day, and the
+   day's times run down the page in order. Every control is a plain link, so
+   each selection has an address that can be shared and needs no script. #}
+
+{% block title %}Sport {{ current_region.areaInPhrase }}: Training und Kurse nach Wochentag – {{ site_name }}{% endblock %}
+{% block meta_description %}Wann und wo trainiert wer {{ current_region.areaInPhrase }}? Wochenzeiten der Vereine für Fußball, Turnen, Tischtennis, Schwimmen, Laufen und mehr, nach Sportart, Ort und Wochentag.{% endblock %}
+
+{% macro chip(label, href, active, count) %}
+    <a href="{{ href }}" {{ active ? 'aria-current="true"' }} class="{{ active ? 'chip-active' : 'chip-muted' }}">
+        {{- label -}}
+        {% if count is not null %}<span class="text-xs {{ active ? 'text-white/70' : 'text-ink/40' }}">{{ count }}</span>{% endif %}
+    </a>
+{% endmacro %}
+
+{% block body %}
+    {% set dayNames = constant('App\\Entity\\SportOffer::WEEKDAYS') %}
+    {% set self = 'sport_index' %}
+
+    <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 mb-6">
+        <div class="min-w-0">
+            <h1 class="font-[family-name:var(--font-display)] text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">Sport {{ current_region.areaInPhrase }}</h1>
+            <p class="mt-1.5 text-ink/60 max-w-xl">Wann und wo wird trainiert? Die Wochenzeiten der Vereine, sortiert wie ein Hallenplan.</p>
+        </div>
+        <form method="get" action="{{ path(self) }}" class="relative w-full sm:w-72" role="search">
+            {% for key, value in filter.toQueryParams|filter((v, k) => k != 'q') %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+            <label for="sport-q" class="sr-only">Sportangebote durchsuchen</label>
+            <input type="search" id="sport-q" name="q" value="{{ filter.q }}" placeholder="Gruppe, Halle, Verein…"
+                   class="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 pl-9 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none">
+            <svg class="w-4 h-4 absolute left-3 top-3 text-ink/40" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z"/></svg>
+        </form>
+    </div>
+
+    {% if totalListed == 0 %}
+        <div class="text-center py-14 px-6 text-ink/50 border border-dashed border-black/10 rounded-2xl">
+            <p class="font-medium text-ink/70">Die Sportrubrik ist im Aufbau.</p>
+            <p class="mt-1 text-sm max-w-md mx-auto">Hier stehen bald die Trainingszeiten der Vereine {{ current_region.areaInPhrase }}. Bis dahin findest du Sporttermine im <a href="{{ path('event_index', {kategorie: ['sport']}) }}" class="text-brand-700 hover:underline">Ticker</a>.</p>
+        </div>
+    {% else %}
+
+    {# Sport groups: the main way in. Only groups that have something to show. #}
+    <nav aria-label="Sportgruppen" class="-mx-4 px-4 mb-3 flex gap-2 overflow-x-auto pb-1 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-5 lg:grid-cols-7 sm:overflow-visible">
+        {% set allActive = filter.group is null %}
+        <a href="{{ path(self, filter.with('gruppe', null)|filter((v, k) => k != 'sportart')) }}" {{ allActive ? 'aria-current="true"' }}
+           class="shrink-0 w-24 sm:w-auto flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-center transition {{ allActive ? 'border-brand-600 bg-brand-600 text-white shadow-sm' : 'border-black/5 bg-white text-ink hover:border-brand-300' }}">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+            <span class="text-xs font-semibold leading-tight">Alle</span>
+            <span class="text-[11px] {{ allActive ? 'text-white/70' : 'text-ink/40' }}">{{ groupCounts|reduce((sum, n) => sum + n, 0) }}</span>
+        </a>
+        {% for slug, label in groups %}
+            {% set count = groupCounts[slug] ?? 0 %}
+            {% set active = filter.group == slug %}
+            {% if count > 0 or active %}
+                <a href="{{ path(self, filter.with('gruppe', active ? null : slug)) }}" {{ active ? 'aria-current="true"' }}
+                   class="shrink-0 w-24 sm:w-auto flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-center transition {{ active ? 'border-brand-600 bg-brand-600 text-white shadow-sm' : 'border-black/5 bg-white text-ink hover:border-brand-300' }}">
+                    {{ include('sport/_group_icon.html.twig', {group: slug, class: 'w-7 h-7'}) }}
+                    <span class="text-xs font-semibold leading-tight">{{ label }}</span>
+                    <span class="text-[11px] {{ active ? 'text-white/70' : 'text-ink/40' }}">{{ count }}</span>
+                </a>
+            {% endif %}
+        {% endfor %}
+    </nav>
+
+    {# The sports of the chosen group. #}
+    {% if sports is not empty %}
+        <div class="flex flex-wrap gap-2 mb-5" role="group" aria-label="Sportarten">
+            {% for slug, label in sports %}
+                {% set count = sportCounts[slug] ?? 0 %}
+                {% if count > 0 or filter.sport == slug %}
+                    {{ _self.chip(label, path(self, filter.with('sportart', filter.sport == slug ? null : slug)), filter.sport == slug, count) }}
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {# The quieter filters. #}
+    <dl class="grid grid-cols-[4.6rem_minmax(0,1fr)] sm:grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 items-center sm:items-baseline text-sm mb-7 border-y border-black/5 py-4">
+        {% if cities|length > 1 %}
+            <dt class="text-xs font-semibold uppercase tracking-wide text-ink/40">Ort</dt>
+            <dd class="-mr-4 pr-4 sm:mr-0 sm:pr-0 flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible whitespace-nowrap">
+                {% for city in cities %}{{ _self.chip(city, path(self, filter.with('ort', filter.city == city ? null : city)), filter.city == city, null) }}{% endfor %}
+            </dd>
+        {% endif %}
+        <dt class="text-xs font-semibold uppercase tracking-wide text-ink/40">Tageszeit</dt>
+        <dd class="-mr-4 pr-4 sm:mr-0 sm:pr-0 flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible whitespace-nowrap">
+            {% for key, part in constant('App\\Sport\\SportFilter::DAYPARTS') %}{{ _self.chip(part[0], path(self, filter.with('zeit', filter.daypart == key ? null : key)), filter.daypart == key, null) }}{% endfor %}
+        </dd>
+        <dt class="text-xs font-semibold uppercase tracking-wide text-ink/40">Für</dt>
+        <dd class="-mr-4 pr-4 sm:mr-0 sm:pr-0 flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible whitespace-nowrap">
+            {% for key, label in constant('App\\Sport\\SportFilter::AUDIENCES') %}{{ _self.chip(label, path(self, filter.with('alter', filter.audience == key ? null : key)), filter.audience == key, null) }}{% endfor %}
+        </dd>
+        <dt class="text-xs font-semibold uppercase tracking-wide text-ink/40">Nur für</dt>
+        <dd class="-mr-4 pr-4 sm:mr-0 sm:pr-0 flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible whitespace-nowrap">
+            {% for key, label in constant('App\\Sport\\SportFilter::GENDERS') %}{{ _self.chip(label, path(self, filter.with('geschlecht', filter.gender == key ? null : key)), filter.gender == key, null) }}{% endfor %}
+        </dd>
+        {% if providers|length > 1 %}
+            <dt class="text-xs font-semibold uppercase tracking-wide text-ink/40">Anbieter</dt>
+            <dd class="-mr-4 pr-4 sm:mr-0 sm:pr-0 flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible whitespace-nowrap">
+                {% for provider in providers %}{{ _self.chip(provider.name, path(self, filter.with('anbieter', filter.provider == provider.slug ? null : provider.slug)), filter.provider == provider.slug, null) }}{% endfor %}
+            </dd>
+        {% endif %}
+    </dl>
+
+    {# The week: one tab per day, with what the selection has on that day. #}
+    <nav aria-label="Wochentage" class="mb-2 flex gap-1 sm:gap-1.5">
+        {% for number, name in dayNames %}
+            {% set active = activeDay == number %}
+            {% set count = dayCounts[number] %}
+            <a href="{{ path(self, filter.with('tag', number)) }}" {{ active ? 'aria-current="true"' }}
+               class="flex-1 min-w-0 rounded-xl border px-1 sm:px-2 py-2 text-center transition {{ active ? 'border-ink bg-ink text-white' : (count > 0 ? 'border-black/5 bg-white text-ink hover:border-brand-300' : 'border-transparent text-ink/30') }}">
+                <span class="block font-[family-name:var(--font-display)] text-sm font-bold"><span class="sm:hidden">{{ name|slice(0, 2) }}</span><span class="hidden sm:inline">{{ name }}</span></span>
+                <span class="block text-[11px] tabular-nums {{ active ? 'text-white/60' : 'text-ink/40' }}">{{ count }}{% if number == today %}<span class="hidden sm:inline"> · heute</span>{% endif %}</span>
+                {# On a phone today is the tab with the line under it. #}
+                {% if number == today %}<span class="sm:hidden mx-auto mt-1 block h-0.5 w-4 rounded-full {{ active ? 'bg-brand-300' : 'bg-brand-600' }}"></span>{% endif %}
+            </a>
+        {% endfor %}
+        <a href="{{ path(self, filter.with('tag', 'woche')) }}" {{ activeDay is null ? 'aria-current="true"' }}
+           class="flex-1 min-w-0 sm:flex-none sm:w-20 rounded-xl border px-1 sm:px-3 py-2 text-center transition {{ activeDay is null ? 'border-ink bg-ink text-white' : 'border-black/5 bg-white text-ink hover:border-brand-300' }}">
+            <span class="block font-[family-name:var(--font-display)] text-sm font-bold"><span class="sm:hidden">alle</span><span class="hidden sm:inline">Woche</span></span>
+            <span class="block text-[11px] tabular-nums {{ activeDay is null ? 'text-white/60' : 'text-ink/40' }}">{{ total }}</span>
+        </a>
+    </nav>
+
+    {% endif %}{# totalListed #}
+
+    {% if not filter.isEmpty %}
+        <p class="mb-4 text-sm text-ink/50">
+            {{ total }} {{ total == 1 ? 'Zeit' : 'Zeiten' }} in dieser Auswahl.
+            <a href="{{ path(self) }}" class="text-brand-700 hover:underline">Auswahl zurücksetzen</a>
+        </p>
+    {% endif %}
+
+    {% if total == 0 and totalListed > 0 %}
+        <div class="text-center py-14 text-ink/50 border border-dashed border-black/10 rounded-2xl">
+            <p class="font-medium text-ink/70">Für diese Auswahl ist keine Trainingszeit eingetragen.</p>
+            <p class="mt-1 text-sm"><a href="{{ path(self) }}" class="text-brand-700 hover:underline">Alle Angebote zeigen</a></p>
+        </div>
+    {% endif %}
+
+    {% for number, offers in days %}
+        <section class="mb-8" aria-labelledby="tag-{{ number }}">
+            <h2 id="tag-{{ number }}" class="sticky top-[4.2rem] z-10 -mx-4 px-4 sm:mx-0 sm:px-0 py-2 bg-paper/95 backdrop-blur font-[family-name:var(--font-display)] text-lg font-bold text-ink flex items-baseline gap-2">
+                {{ dayNames[number] }}
+                <span class="text-sm font-medium text-ink/40">{{ offers|length }} {{ offers|length == 1 ? 'Zeit' : 'Zeiten' }}</span>
+            </h2>
+            {% if offers is empty %}
+                <p class="py-6 text-sm text-ink/50">{{ dayNames[number] }}s ist in dieser Auswahl nichts eingetragen.</p>
+            {% endif %}
+            <ol class="bg-white rounded-2xl border border-black/5 shadow-sm divide-y divide-black/5">
+                {% for offer in offers %}
+                    <li class="grid grid-cols-[3.6rem_2.25rem_minmax(0,1fr)] sm:grid-cols-[4.2rem_2.5rem_minmax(0,1fr)_13rem] gap-x-3 px-3 sm:px-4 py-3 items-start">
+                        <div class="font-[family-name:var(--font-display)] tabular-nums leading-tight pt-0.5">
+                            <div class="text-base font-bold text-ink">{{ offer.startMinute|sport_clock }}</div>
+                            {% if offer.endMinute is not null %}<div class="text-xs text-ink/45">bis {{ offer.endMinute|sport_clock }}</div>{% endif %}
+                        </div>
+                        <span class="w-9 h-9 rounded-lg bg-brand-50 text-brand-800 flex items-center justify-center" title="{{ sport_group_label(offer.group) }}">
+                            {{ include('sport/_group_icon.html.twig', {group: offer.group, class: 'w-5 h-5'}) }}
+                        </span>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                <h3 class="font-medium text-ink leading-snug">{{ offer.title }}</h3>
+                                {% if offer.ageLabel %}<span class="rounded-full bg-black/5 px-2 py-0.5 text-xs text-ink/70 whitespace-nowrap">{{ offer.ageLabel }}</span>{% endif %}
+                                {% if offer.genderLabel %}<span class="rounded-full bg-black/5 px-2 py-0.5 text-xs text-ink/70 whitespace-nowrap">{{ offer.genderLabel }}</span>{% endif %}
+                                {% if offer.course %}<span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 whitespace-nowrap">Kurs</span>{% endif %}
+                            </div>
+                            <p class="mt-0.5 text-sm text-ink/60">
+                                {%- if offer.sportName|lower not in offer.title|lower %}{{ offer.sportName }} · {% endif -%}
+                                {{ offer.placeLabel }}
+                            </p>
+                            {% if offer.note %}<p class="mt-0.5 text-xs text-ink/50">{{ offer.note }}</p>{% endif %}
+                            <p class="sm:hidden mt-1 text-xs text-ink/50">
+                                <a href="{{ offer.sourceUrl }}" target="_blank" rel="noopener" class="text-brand-700 hover:underline">{{ offer.provider.name }}</a>
+                                · Stand {{ offer.lastConfirmedAt|date('d.m.Y') }}
+                            </p>
+                        </div>
+                        <div class="hidden sm:block text-right text-sm leading-snug">
+                            <a href="{{ offer.sourceUrl }}" target="_blank" rel="noopener" class="font-medium text-brand-700 hover:underline">{{ offer.provider.name }}</a>
+                            <div class="text-xs text-ink/40">Stand {{ offer.lastConfirmedAt|date('d.m.Y') }}</div>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ol>
+        </section>
+    {% endfor %}
+
+    <div class="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <section class="text-sm text-ink/60 space-y-2 max-w-2xl">
+            <h2 class="font-[family-name:var(--font-display)] text-base font-bold text-ink">Woher die Zeiten kommen</h2>
+            <p>Der {{ site_name }} liest die Trainingszeiten von den Seiten der Anbieter und prüft sie jede Woche. „Stand“ nennt den Tag, an dem eine Zeit dort zuletzt so stand. Verbindlich ist immer die Seite des Vereins, ein Klick auf den Namen führt dorthin.</p>
+            <p>Die Rubrik ist im Aufbau{% if totalListed > 0 %}: bisher {{ totalListed }} Wochenzeiten von {{ providers|length }} {{ providers|length == 1 ? 'Anbieter' : 'Anbietern' }}{% endif %}. Fehlt dein Verein oder stimmt etwas nicht? <a href="{{ path('page_impressum') }}#kontakt" class="text-brand-700 hover:underline">Schreib mir.</a></p>
+        </section>
+        {% if sportEvents is not empty %}
+            <aside class="bg-white rounded-2xl border border-black/5 shadow-sm p-4">
+                <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/40 mb-1">Sporttermine im Ticker</h2>
+                <div class="divide-y divide-black/5">
+                    {% for event in sportEvents %}
+                        <div>
+                            <span class="block pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink/40">{{ event.startsAt|de_weekday }}, {{ event.startsAt|de_date }}</span>
+                            {{ include('event/_compact_row.html.twig', {event: event}) }}
+                        </div>
+                    {% endfor %}
+                </div>
+                <a href="{{ path('event_index', {kategorie: ['sport']}) }}" class="mt-2 inline-block text-sm text-brand-700 hover:underline">Alle Sporttermine</a>
+            </aside>
+        {% endif %}
+    </div>
+{% endblock %}

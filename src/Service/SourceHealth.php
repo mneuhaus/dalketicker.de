@@ -37,6 +37,13 @@ final class SourceHealth
             }
         }
 
+        foreach ($this->sportRows() as $row) {
+            $problem = self::assessSport($row, $now);
+            if ($problem !== null) {
+                $problems[] = sprintf('Sport: %s (%s): %s', $row['name'], $row['slug'], $problem);
+            }
+        }
+
         $backlog = $this->events->countWithoutCategoryDecision();
         if ($backlog > self::AI_BACKLOG_LIMIT) {
             $problems[] = sprintf('KI-Pflege: %d kommende Termine ohne Kategorie-Entscheidung, der nächtliche Lauf fällt vermutlich aus.', $backlog);
@@ -85,6 +92,34 @@ final class SourceHealth
         }
 
         return null;
+    }
+
+    /**
+     * The sport check runs once a week; a provider nobody looked at for nine
+     * days was skipped, and one whose last check failed needs a look.
+     *
+     * @param array{last_status: ?string, last_message: ?string, last_run_at: ?string} $row
+     */
+    public static function assessSport(array $row, \DateTimeImmutable $now): ?string
+    {
+        $lastRun = self::time($row['last_run_at']);
+        if ($lastRun === null) {
+            return null; // never checked: a new provider, not a broken one
+        }
+        if ($lastRun < $now->modify('-9 days')) {
+            return sprintf('seit %s nicht mehr geprüft.', $lastRun->format('d.m.'));
+        }
+        if ($row['last_status'] === 'failed') {
+            return 'Prüfung schlägt fehl: '.mb_substr(trim((string) $row['last_message']) ?: 'ohne Meldung', 0, 160);
+        }
+
+        return null;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function sportRows(): array
+    {
+        return $this->db->fetchAllAssociative('SELECT name, slug, last_status, last_message, last_run_at FROM sport_provider WHERE enabled ORDER BY name');
     }
 
     /** @return list<array<string, mixed>> */

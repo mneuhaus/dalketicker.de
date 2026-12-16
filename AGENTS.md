@@ -66,7 +66,7 @@ Off-Host-Kopie der Backups: `make deploy/backup/pull` holt das Backup-Volume
   erfolgreicher Lauf so alt ist; mit Key aufgerufen laufen sie immer. Nachts
   fährt der Scheduler die AI-Pflege: 03:15 `dedup-ai`, 03:45 `categorize-ai --apply`, 04:15
   `summarize-ai --apply`, 04:45 `rededup`; sonntags 05:15
-  `prune-unseen --apply`. Logs: `docker compose -f docker-compose.prod.yml logs scheduler`.
+  `prune-unseen --apply`; montags 05:30 `sport:check --all` (siehe Sport-Rubrik). Logs: `docker compose -f docker-compose.prod.yml logs scheduler`.
 - **KI:** Dedup, Kategorien, Kurzvorschau und der Spam-Filter des
   Kontaktformulars laufen über die Claude API (offizielles SDK
   `anthropic-ai/sdk`), gebündelt in `App\Ai\ClaudeClient`. Konfiguration in der
@@ -105,7 +105,8 @@ Off-Host-Kopie der Backups: `make deploy/backup/pull` holt das Backup-Volume
 ## Architektur
 
 - **Entities:** `Event`, `Venue`, `Source`, `Category` (+ Enums `SourceType`,
-  `EventStatus`).
+  `EventStatus`); für die Sport-Rubrik `SportProvider`, `SportPage`,
+  `SportOffer`.
 - **Dedup, zweistufig:** innerhalb einer Quelle über `(source, externalId)`
   (Upsert); quellenübergreifend über `dedupKey` (= normalisierter Titel + Tag +
   Ort) → spätere Treffer werden `EventStatus::Duplicate` und via `duplicateOf`
@@ -123,6 +124,46 @@ Off-Host-Kopie der Backups: `make deploy/backup/pull` holt das Backup-Volume
   `App\Api\EventNormalizer` — dort gelten dieselben Schranken wie auf der Seite
   (facts-only: kein Text, kein Bild; Bild nur mit Freigabe). Neue Felder dort
   ergänzen und in der Doku-Seite nachziehen; `/api/v1` bleibt abwärtskompatibel.
+
+### Sport-Rubrik (`/sport`)
+
+Wochenangebote der Vereine ("Tischtennis Erwachsene, mittwochs 19:30, Turnhalle
+Marienschule"). Sie haben kein Datum und sind deshalb keine `Event`s, sondern ein
+eigener Typ. Kurse mit Startdatum und datierte Sporttermine bleiben Events und
+stehen auf der Sportseite daneben.
+
+- **Daten:** `SportProvider` (Verein, Kommune …) → `SportPage` (Adresse der
+  Seite mit den Zeiten, optional eine Link-Regel für PDF-Pläne mit wechselndem
+  Dateinamen oder Listen über mehrere Seiten) → `SportOffer` (eine Gruppe an
+  einem Wochentag zu einer Uhrzeit). Sportarten und ihre 13 Gruppen stehen im
+  Code (`App\Sport\SportCatalog`), je Gruppe ein Icon in
+  `templates/sport/_group_icon.html.twig`.
+- **Abgleich** (`dalketicker:sport:check`, `App\Sport\SportChecker`):
+  `SportPageFetcher` holt die Seiten (HTML oder PDF über `pdftotext`) und bildet
+  eine Prüfsumme. Unverändert → nur "Stand" fortschreiben, kein KI-Aufruf.
+  Geändert → `SportExtractor` lässt die KI alle Wochenzeiten melden (ein
+  Sammelaufruf je Seite), prüft jede Meldung (bekannte Sportart, Zeit steht
+  wörtlich im Seitentext, keine Kontaktdaten) und `SportSync` vergleicht in
+  Code mit dem Bestand: neu, geändert, bestätigt, fehlt.
+- **Freigabe:** Nichts davon ist sofort sichtbar. Neues, Änderungen und
+  Wegfall warten unter `/admin/sport` auf ein Ja oder Nein. Ausnahme: Fehlt ein
+  gezeigtes Angebot in zwei Läufen in Folge, wird es abgeschaltet (der zweite
+  Lauf liest dafür auch eine unveränderte Seite neu).
+- **Aktualität:** Jedes Angebot zeigt "Stand" (zuletzt so auf der Seite
+  gesehen). Was 60 Tage nicht bestätigt wurde, fällt aus der Liste
+  (`SportOfferRepository::STALE_AFTER_DAYS`). Fehlgeschlagene oder ausgefallene
+  Prüfungen meldet der Quellen-Check.
+- **Personendaten:** Die Seiten nennen Übungsleiter mit privaten Nummern.
+  Telefonnummern und Mailadressen werden vor dem KI-Aufruf geschwärzt, das
+  Meldeschema hat kein Feld für Namen, und der Seitentext wird nie gespeichert
+  oder geloggt, nur seine Prüfsumme. Bei neuen Feldern so lassen.
+- **Neuen Anbieter anbinden:** erst `dalketicker:sport:probe <url>
+  [--follow=<regex> --follow-mode=first|all]` (liest probeweise, schreibt
+  nichts), dann den Anbieter in `CatalogSeeder::sportProviderDefs()` eintragen,
+  `dalketicker:seed`, `dalketicker:sport:check <kürzel>` und unter
+  `/admin/sport` übernehmen. Sperren (403, Login, Bot-Schutz) nicht umgehen.
+- **Sichtbarkeit:** Der Menüpunkt "Sport" erscheint je Ticker mit dem ersten
+  veröffentlichten Angebot (`sport_available()`).
 
 ### Neue Quelle anbinden
 

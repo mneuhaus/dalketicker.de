@@ -78,7 +78,7 @@ import_due() {
     [ ! -e "$marker" ] || [ -n "$(find "$marker" -mmin +170 2>/dev/null)" ]
 }
 
-log "Scheduler gestartet (Importe alle 3h, AI-Pflege naechtlich)"
+log "Scheduler gestartet (Importe alle 3h, AI-Pflege naechtlich, Sport-Check montags)"
 while true; do
     if import_due; then
         touch "$MARKER_DIR/import"
@@ -90,6 +90,11 @@ while true; do
     daily summarize-ai  0415 dalketicker:summarize-ai --apply
     daily rededup       0445 dalketicker:rededup
     daily health        0730 dalketicker:health --notify
+
+    # Mondays: look at the sport providers' pages for changed training times.
+    if [ "$(date +%u)" = "1" ]; then
+        daily sport-check 0530 dalketicker:sport:check --all
+    fi
 
     # Sundays: drop events their source no longer lists.
     if [ "$(date +%u)" = "7" ]; then
