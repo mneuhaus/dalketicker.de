@@ -367,10 +367,6 @@ final class CatalogSeeder
             ])],
             'spvg-hesselteich' => ['guetersloh', 'Spvg Hesselteich-Siedinghausen', SportProvider::KIND_CLUB, 'Versmold', 'https://www.spvg-hesselteich.de/', $this->pages('https://www.spvg-hesselteich.de/', [''])],
             'parkbad-versmold' => ['guetersloh', 'Parkbad Versmold', SportProvider::KIND_MUNICIPALITY, 'Versmold', 'https://www.versmold.de/', $this->pages('https://www.versmold.de/', ['de/freizeit-und-tourismus/parkbad/Kurse.php'])],
-            // The page keeps the plan of the last season above the current one.
-            'bv-werther' => ['guetersloh', 'BV Werther 1920', SportProvider::KIND_CLUB, 'Werther (Westf.)', 'https://www.bvwerther.de/', [
-                ['https://www.bvwerther.de/trainingsplan-platzbelegung-jugend/', 'Trainingsplan-BV-Werther[^/]*\.pdf', SportPageFetcher::FOLLOW_LAST],
-            ]],
         ];
     }
 

@@ -167,7 +167,7 @@ stehen auf der Sportseite daneben.
   Meldeschema hat kein Feld für Namen, und der Seitentext wird nie gespeichert
   oder geloggt, nur seine Prüfsumme. Bei neuen Feldern so lassen.
 - **Neuen Anbieter anbinden:** erst `dalketicker:sport:probe <url>
-  [--follow=<regex> --follow-mode=first|last|all]` (liest probeweise, schreibt
+  [--follow=<regex> --follow-mode=first|all]` (liest probeweise, schreibt
   nichts), dann den Anbieter in `CatalogSeeder::sportProviderDefs()` eintragen,
   `dalketicker:seed`, `dalketicker:sport:check <kürzel>` und unter
   `/admin/sport` übernehmen. Sperren (403, Login, Bot-Schutz) nicht umgehen.

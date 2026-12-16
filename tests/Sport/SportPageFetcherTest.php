@@ -45,18 +45,6 @@ final class SportPageFetcherTest extends TestCase
         self::assertSame([['url' => 'https://verein.example/files/plan-2031-03.html', 'text' => 'Turnen Do 16:00', 'rawTimeRanges' => 0]], $documents);
     }
 
-    public function testAPageThatListsItsOlderPlansFirstIsReadFromTheLastLink(): void
-    {
-        $requested = [];
-        $documents = $this->fetcher([
-            'https://verein.example/plan' => '<a href="/files/plan-2030-07.html">Sommer</a><a href="/files/plan-2030-10.html">aktuell</a>',
-            'https://verein.example/files/plan-2030-10.html' => '<p>Fußball Mi 17:30</p>',
-        ], $requested)->read('https://verein.example/plan', 'plan-[\d-]+\.html', SportPageFetcher::FOLLOW_LAST);
-
-        self::assertSame(['https://verein.example/files/plan-2030-10.html'], array_column($documents, 'url'));
-        self::assertCount(2, $requested, 'the older plan is never fetched');
-    }
-
     public function testALinkRuleThatFindsNothingFailsInsteadOfReportingAnEmptyPlan(): void
     {
         $this->expectException(\RuntimeException::class);

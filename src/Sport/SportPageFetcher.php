@@ -21,8 +21,6 @@ final class SportPageFetcher
 {
     public const FOLLOW_FIRST = 'first';
     public const FOLLOW_ALL = 'all';
-    /** Like "first", for a page that keeps its older plans above the current one. */
-    public const FOLLOW_LAST = 'last';
 
     private const USER_AGENT = 'Dalketicker/1.0 (+https://dalketicker.de)';
     private const MAX_BYTES = 8_000_000;
@@ -39,8 +37,7 @@ final class SportPageFetcher
     /**
      * @param string|null $followPattern regular expression (without delimiters) for links to read
      *                                   along with the page; the first match replaces the page
-     *                                   ({@see self::FOLLOW_FIRST}), so does the last
-     *                                   ({@see self::FOLLOW_LAST}), or all matches are read after it
+     *                                   ({@see self::FOLLOW_FIRST}) or all matches are read after it
      *                                   ({@see self::FOLLOW_ALL})
      *
      * @return list<array{url: string, text: string, rawTimeRanges: int}> the documents in reading order
@@ -67,8 +64,6 @@ final class SportPageFetcher
         $documents = [];
         if ($followMode === self::FOLLOW_FIRST) {
             $links = \array_slice($links, 0, 1);
-        } elseif ($followMode === self::FOLLOW_LAST) {
-            $links = \array_slice($links, -1);
         } else {
             $documents[] = $this->document($url, $body, false);
         }
