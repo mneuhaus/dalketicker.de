@@ -14,7 +14,7 @@ namespace App\Sport;
 final class PageText
 {
     private const DROP = [
-        'script', 'style', 'noscript', 'svg', 'template', 'iframe', 'nav', 'footer',
+        'script', 'style', 'noscript', 'svg', 'template', 'iframe', 'nav',
         'input', 'select', 'option', 'button', 'textarea', 'img', 'picture', 'video',
         'audio', 'object', 'embed', 'canvas',
     ];
@@ -52,6 +52,14 @@ final class PageText
         $drop .= '|//header[not(ancestor::main or ancestor::article or ancestor::section or ancestor::li)]';
         foreach (iterator_to_array($xpath->query($drop) ?: []) as $node) {
             $node->parentNode?->removeChild($node);
+        }
+        // The footer goes too, unless the club keeps its training times there:
+        // some site builders leave no other place for a block that is meant to
+        // show on every page.
+        foreach (iterator_to_array($xpath->query('//footer') ?: []) as $footer) {
+            if (!self::carriesTrainingTimes($footer->textContent)) {
+                $footer->parentNode?->removeChild($footer);
+            }
         }
 
         $body = $xpath->query('//body')->item(0) ?? $doc->documentElement;
@@ -180,6 +188,13 @@ final class PageText
         }
 
         return $text;
+    }
+
+    /** A time range next to a weekday: a plan, not an address or a copyright line. */
+    private static function carriesTrainingTimes(string $text): bool
+    {
+        return self::timeRangeCount($text) > 0
+            && preg_match('/\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|mo|di|mi|do|fr|sa|so)s?\b/iu', $text) === 1;
     }
 
     /** How many "19:00–20:30"-style ranges the text holds: a floor for the number of training times on a page. */

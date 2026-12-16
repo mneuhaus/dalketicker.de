@@ -28,12 +28,16 @@ final class SportGoals
      * @var array<string, array{label: string, sports: list<string>, words: list<string>, wordsUnless?: array<string, list<string>>, events: list<string>}>
      */
     private const GOALS = [
+        // Not "everything filed under fitness": a fascia or a 50+ group is no
+        // weight-loss offer. What burns energy by its nature, plus the names
+        // clubs give such groups.
         'abnehmen' => [
             'label' => 'Abnehmen & Figur',
-            'sports' => ['fitness', 'zumba', 'walking', 'aquafitness'],
+            'sports' => ['zumba', 'walking', 'aquafitness'],
             'words' => [
-                'abnehm', 'fatburn', 'fettverbr', 'kalorie', 'figur', 'bodyform', 'bodystyl', 'bodyshap', 'body', 'bauch', 'problemzone',
-                'hiit', 'tabata', 'workout', 'zirkel', 'bootcamp', 'cardio', 'aerobic', 'step', 'cycling', 'spinning', 'jumping',
+                'abnehm', 'fatburn', 'fettverbr', 'kalorie', 'figur', 'schlank', 'bodyform', 'bodystyl', 'bodyshap', 'bodyfit', 'body-fit', 'body fit',
+                'bodypump', 'bodycombat', 'bodyattack', 'full-body', 'bauch', 'problemzone', 'hiit', 'intervall', 'tabata', 'workout', 'zirkel',
+                'bootcamp', 'cardio', 'aerobic', 'am step', 'step-', 'cycling', 'spinning', 'jumping', 'dance fitness', 'dance-fitness',
             ],
             'events' => ['abnehm', 'diät', 'schlank', 'fasten', 'kalorien', 'fatburn', 'stoffwechsel', 'übergewicht', 'wunschgewicht', 'ernährung'],
         ],

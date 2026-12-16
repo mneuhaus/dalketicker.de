@@ -52,6 +52,17 @@ final class PageTextTest extends TestCase
         self::assertStringContainsString('Gymnastik Montag 09:00 – 10:00', $text);
     }
 
+    public function testAFooterStaysWhenTheClubKeepsItsTrainingTimesThere(): void
+    {
+        $plan = PageText::fromHtml('<body><div><p>Willkommen beim Judo</p></div><footer><p>Training Kinder: Dienstag 17:00 – 18:30 Uhr</p><nav>Start</nav></footer></body>');
+        self::assertStringContainsString('Dienstag 17:00 – 18:30 Uhr', $plan);
+        self::assertStringNotContainsString('Start', $plan);
+
+        // A year range or an address is no plan.
+        $imprint = PageText::fromHtml('<body><div><p>Willkommen beim Judo</p></div><footer><p>Musterweg 1, 12345 Musterstadt, seit 1970 – 2026</p></footer></body>');
+        self::assertSame('Willkommen beim Judo', $imprint);
+    }
+
     public function testContactDataIsRedactedButTimesAndDatesStay(): void
     {
         $text = PageText::redact("Montag 18.00-19.00 Uhr, Di 09:15 – 10:15, Pause 23.12.–6.1., ab 01.03.2031\nTel. 0171-5550123, (05241) 55 501 23, +49 5241 5550123, info@verein.example, info (at) verein.example");

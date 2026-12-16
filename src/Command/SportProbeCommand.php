@@ -47,7 +47,7 @@ final class SportProbeCommand extends Command
         $this
             ->addArgument('url', InputArgument::REQUIRED, 'Seite mit den Trainingszeiten')
             ->addOption('follow', null, InputOption::VALUE_REQUIRED, 'Regulärer Ausdruck für Links, die mitgelesen werden')
-            ->addOption('follow-mode', null, InputOption::VALUE_REQUIRED, 'first = nur der erste Treffer statt der Seite, all = Seite plus alle Treffer', SportPageFetcher::FOLLOW_ALL)
+            ->addOption('follow-mode', null, InputOption::VALUE_REQUIRED, 'first = nur der erste Treffer statt der Seite, last = nur der letzte, all = Seite plus alle Treffer', SportPageFetcher::FOLLOW_ALL)
             ->addOption('name', null, InputOption::VALUE_REQUIRED, 'Name des Anbieters', 'Anbieter')
             ->addOption('city', null, InputOption::VALUE_REQUIRED, 'Ort des Anbieters', 'Kreis Gütersloh')
             ->addOption('effort', null, InputOption::VALUE_REQUIRED, 'Denkaufwand der KI (low, medium, high)', 'low')

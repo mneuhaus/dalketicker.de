@@ -42,8 +42,16 @@
                         </p>
                         <p class="mt-1 text-xs text-ink/50">
                             {% for status, label in statusLabels %}{% if count[status] ?? 0 %}<span class="mr-3">{{ count[status] }} {{ label }}</span>{% endif %}{% endfor %}
-                            {% for page in provider.pages %}<a href="{{ page.url }}" target="_blank" rel="noopener" class="text-brand-700 hover:underline break-all">{{ page.url }}</a>{% if page.followPattern %} <span class="text-ink/40">(folgt Links: {{ page.followPattern }})</span>{% endif %}{% endfor %}
                         </p>
+                        {# A club with a page per department has twenty of them: they fold away. #}
+                        {% set pageList %}
+                            {% for page in provider.pages %}<span class="block"><a href="{{ page.url }}" target="_blank" rel="noopener" class="text-brand-700 hover:underline break-all">{{ page.url }}</a>{% if page.followPattern %} <span class="text-ink/40">(folgt Links: {{ page.followPattern }})</span>{% endif %}</span>{% endfor %}
+                        {% endset %}
+                        {% if provider.pages|length > 3 %}
+                            <details class="mt-1 text-xs text-ink/50"><summary class="cursor-pointer">{{ provider.pages|length }} Seiten</summary>{{ pageList }}</details>
+                        {% else %}
+                            <p class="mt-1 text-xs text-ink/50">{{ pageList }}</p>
+                        {% endif %}
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
                         {% if open is not empty %}

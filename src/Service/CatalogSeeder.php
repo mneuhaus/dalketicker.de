@@ -181,6 +181,7 @@ final class CatalogSeeder
             'tv-verl' => ['guetersloh', 'TV Verl von 1912', SportProvider::KIND_CLUB, 'Verl', 'https://tv-verl.de/', [
                 ['https://tv-verl.de/sportangebote/', null, null],
                 ['https://tv-verl.de/kooperationen/geh-treff-verl/', null, null],
+                ['https://www.tri-sport-team.de/home/verein/training/', null, null],
             ]],
             // The plan is a PDF whose file name carries its month.
             'tv-werther' => ['guetersloh', 'TV Werther 04', SportProvider::KIND_CLUB, 'Werther (Westf.)', 'https://www.tv-werther.de/', [
@@ -235,7 +236,10 @@ final class CatalogSeeder
             // Halle (Westf.)
             'karate-dojo-halle' => ['guetersloh', 'Karate Dojo Halle', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://www.karate-dojo-halle.de/', $this->pages('https://www.karate-dojo-halle.de/', ['?page=trainingszeiten'])],
             'sc-halle' => ['guetersloh', 'SC Halle 1919', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://www.sc-halle.de/', $this->pages('https://www.sc-halle.de/', ['gymnastik'])],
-            'tg-hoerste' => ['guetersloh', 'TG Hörste', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://xn--tghrste-c1a.de/', $this->pages('https://xn--tghrste-c1a.de/', ['verein/trainingszeiten/'])],
+            'tg-hoerste' => ['guetersloh', 'TG Hörste', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://xn--tghrste-c1a.de/', [
+                ['https://xn--tghrste-c1a.de/verein/trainingszeiten/', null, null],
+                ['https://rothosen.de/verein/trainingszeiten/', null, null],
+            ]],
             'dlrg-halle' => ['guetersloh', 'DLRG Ortsgruppe Halle', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://halle-we.dlrg.de/', $this->pages('https://halle-we.dlrg.de/', ['kurse-und-seminare/trainingszeiten/'])],
 
             // Borgholzhausen
@@ -281,7 +285,7 @@ final class CatalogSeeder
             // Langenberg
             'sv-benteler' => ['guetersloh', 'SV 56 Benteler', SportProvider::KIND_CLUB, 'Langenberg', 'https://sv-benteler.de/', $this->pages('https://sv-benteler.de/', ['trainingszeiten'])],
             'tve-langenberg' => ['guetersloh', 'TV Einigkeit Langenberg', SportProvider::KIND_CLUB, 'Langenberg', 'https://www.tve-langenberg.de/', $this->pages('https://www.tve-langenberg.de/', [
-                'bodyforming', 'eltern-kind-turnen', 'fitness-fuer-sie', 'fit-mit-rita', 'fitnessgymnastik', 'flotte-truppe', 'kampfsportfitness',
+                'bodyforming', 'eltern-kind-turnen', 'fitness-fuer-sie', 'fitnessgymnastik', 'flotte-truppe', 'kampfsportfitness',
                 'kinderturnen', 'leichtathletik-fuer-kinder', 'laufen', 'leistungsturnen', 'maedchenturnen', 'jungenturnen', 'radwandern', 'schwimmen',
                 'selbstverteidigung-fuer-frauen-maedchen', 'seniorenturnen', 'tischtennis', 'triathlon', 'ving-tsun', 'walking',
             ])],
@@ -301,6 +305,72 @@ final class CatalogSeeder
                 'abteilungen/tischtennis/trainingszeiten', 'hapkido-2',
             ])],
             'dlrg-herzebrock-clarholz' => ['guetersloh', 'DLRG Ortsgruppe Herzebrock-Clarholz', SportProvider::KIND_CLUB, 'Herzebrock-Clarholz', 'https://herzebrock-clarholz.dlrg.de/', $this->pages('https://herzebrock-clarholz.dlrg.de/', ['ausbildung/schwimmtraining/'])],
+
+            // Second round: the rest of the research list that keeps weekly
+            // times on a page anyone can read, the public baths among them.
+            'rsv-guetersloh' => ['guetersloh', 'Radsportverein Gütersloh 1931', SportProvider::KIND_CLUB, 'Gütersloh', 'https://rsv-guetersloh.de/', $this->pages('https://rsv-guetersloh.de/', ['index.php?id=training'])],
+            'sc-eintracht-guetersloh' => ['guetersloh', 'SC Eintracht Gütersloh', SportProvider::KIND_CLUB, 'Gütersloh', 'https://sce-guetersloh.de/', $this->pages('https://sce-guetersloh.de/', [''])],
+            'sv-avenwedde' => ['guetersloh', 'SV Avenwedde 1925', SportProvider::KIND_CLUB, 'Gütersloh', 'https://sv-avenwedde.de/', $this->pages('https://sv-avenwedde.de/hallensport/', [
+                'kinderturnen/', 'damenturnen/', 'herren-freizeitsport/',
+            ])],
+            'sva-guetersloh' => ['guetersloh', 'SVA Gütersloh', SportProvider::KIND_CLUB, 'Gütersloh', 'https://sva-guetersloh.de/', [
+                ['https://sva-guetersloh.de/badminton/', null, null],
+                ['https://sva-guetersloh.de/eltern-kind-turnen/', null, null],
+                ['https://sva-guetersloh.de/damengymnastik/', null, null],
+                ['https://sva-guetersloh.de/herrengymnastik/', null, null],
+                ['https://sva-guetersloh.de/walking/', null, null],
+                ['https://sva-reha-sport.de/reha-angebote/', null, null],
+            ]],
+            'baeder-guetersloh' => ['guetersloh', 'Stadtwerke Gütersloh Bäder (Welle, Nordbad)', SportProvider::KIND_MUNICIPALITY, 'Gütersloh', 'https://www.welle-guetersloh.de/', $this->pages('https://shop.welle-guetersloh.de/', ['de/lesson_plans/list/'])],
+            // The overview is a PDF whose name carries its date.
+            'ksb-gehtreffs' => ['guetersloh', 'Kreissportbund Gütersloh: Gehtreffs', SportProvider::KIND_OTHER, 'Gütersloh', 'https://www.ksb-gt.de/', [
+                ['https://www.ksb-gt.de/themen/bewegt-aelter-werden/gehtreffs', 'Gehtreffs[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
+            ]],
+            'tanzsport-teuto' => ['guetersloh', 'Tanz-Sport Teuto', SportProvider::KIND_CLUB, 'Borgholzhausen', 'http://www.tanzsportteuto.de/', $this->pages('http://www.tanzsportteuto.de/', [''])],
+            'rheuma-liga-halle' => ['guetersloh', 'Rheuma-Liga NRW, Arbeitsgemeinschaft Halle', SportProvider::KIND_OTHER, 'Halle (Westf.)', 'https://www.rheuma-liga-nrw.de/', $this->pages('https://www.rheuma-liga-nrw.de/', ['arbeitsgemeinschaft/halle/'])],
+            'lindenbad-halle' => ['guetersloh', 'Lindenbad Halle', SportProvider::KIND_MUNICIPALITY, 'Halle (Westf.)', 'https://lindenbad.de/', $this->pages('https://lindenbad.de/', ['kursangebote/', 'vereine-schulen/'])],
+            'rsg-harsewinkel' => ['guetersloh', 'RSG Harsewinkel 1992', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://www.rsg-harsewinkel.de/', $this->pages('https://www.rsg-harsewinkel.de/', ['abteilungen/'])],
+            'rfv-harsewinkel' => ['guetersloh', 'Reit- und Fahrverein Harsewinkel', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://www.rfv-harsewinkel.de/', [
+                ['https://www.rfv-harsewinkel.de/', 'Belegungsplan[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
+            ]],
+            'hallenbad-harsewinkel' => ['guetersloh', 'Frei- und Hallenbad Harsewinkel', SportProvider::KIND_MUNICIPALITY, 'Harsewinkel', 'https://www.harsewinkel.de/', $this->pages('https://www.harsewinkel.de/', ['portal/seiten/frei-und-hallenbad-900000082-34050.html'])],
+            'dlrg-langenberg' => ['guetersloh', 'DLRG Ortsgruppe Langenberg', SportProvider::KIND_CLUB, 'Langenberg', 'https://langenberg.dlrg.de/', [
+                ['https://langenberg.dlrg.de/kurse-und-training/trainingszeiten/', 'UEbungsplan[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
+            ]],
+            'djk-rheda' => ['guetersloh', 'DJK Grün-Weiß Rheda', SportProvider::KIND_CLUB, 'Rheda-Wiedenbrück', 'https://www.djkrheda.de/', $this->pages('https://www.djkrheda.de/sport/', [
+                'basketball/herren-i', 'basketball/herren-ii', 'basketball/herren-hobby', 'basketball/u16', 'basketball/u14', 'basketball/u12',
+                'rollstuhlbasketball', 'volleyball/hobbytruppe-m%C3%A4nner', 'volleyball/hobbytruppe-erwachsene', 'volleyball/volleyball-jugend',
+                'gymnastik/gymnastik-f%C3%BCr-frauen-ab-40', 'gymnastik/fitness-f%C3%BCr-herren-ab-40',
+                'gymnastik/gymnastik-und-fitness-mit-musik-f%C3%BCr-damen-ab-35', 'eltern-kind-turnen', 'after-work-fitness-f%C3%BCr-m%C3%A4nner',
+                'lady-fit', 'kids-in-bewegung',
+            ])],
+            'freibadverein-wiedenbrueck' => ['guetersloh', 'Förderverein Freibad Wiedenbrück', SportProvider::KIND_CLUB, 'Rheda-Wiedenbrück', 'https://www.freibadverein-wiedenbrueck.de/', $this->pages('https://www.freibadverein-wiedenbrueck.de/', ['kurse/'])],
+            'baeder-rheda-wiedenbrueck' => ['guetersloh', 'Bäder der Stadt Rheda-Wiedenbrück', SportProvider::KIND_MUNICIPALITY, 'Rheda-Wiedenbrück', 'https://www.rheda-wiedenbrueck.de/', $this->pages('https://www.rheda-wiedenbrueck.de/', ['freizeit-tourismus/aktiv-in-rhwd/baeder/'])],
+            'zrfv-rietberg-druffel' => ['guetersloh', 'ZRFV Rietberg-Druffel', SportProvider::KIND_CLUB, 'Rietberg', 'https://www.reitverein-rietberg.de/', $this->pages('https://www.reitverein-rietberg.de/', ['der-verein/reitunterricht/'])],
+            'hallenbad-rietberg' => ['guetersloh', 'Hallenbad Rietberg', SportProvider::KIND_MUNICIPALITY, 'Rietberg', 'https://www.rietberg.de/', $this->pages('https://www.rietberg.de/', ['leben-in-rietberg/sport-freizeit/hallenbad.html'])],
+            'gartenschaupark-rietberg' => ['guetersloh', 'Gartenschaupark Rietberg: Sport im Park', SportProvider::KIND_MUNICIPALITY, 'Rietberg', 'https://www.gartenschaupark-rietberg.de/', $this->pages('https://www.gartenschaupark-rietberg.de/', ['unser-park/sport-im-park.html'])],
+            'asg-teutoburger-wald' => ['guetersloh', 'ASG Teutoburger Wald', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://www.asgtw.de/', $this->pages('https://www.asgtw.de/', [''])],
+            'reha-gesundheitssport-shs' => ['guetersloh', 'Reha Gesundheitssport SHS (Physio Balance)', SportProvider::KIND_OTHER, 'Schloß Holte-Stukenbrock', 'https://www.physio-balance.net/', [
+                ['https://www.physio-balance.net/kursplan/', 'Kursplan[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
+            ]],
+            'tc-gruen-weiss-schloss-holte' => ['guetersloh', 'TC Grün-Weiß Schloß Holte', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://tcgwsh.de/', $this->pages('https://tcgwsh.de/', ['training'])],
+            'ttsv-schloss-holte-sende' => ['guetersloh', 'TTSV Schloß Holte-Sende', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://www.ttsv-schlossholte-sende.de/', $this->pages('https://www.ttsv-schlossholte-sende.de/', [''])],
+            'gartenhallenbad-shs' => ['guetersloh', 'Gartenhallenbad Schloß Holte-Stukenbrock', SportProvider::KIND_MUNICIPALITY, 'Schloß Holte-Stukenbrock', 'https://www.stadtwerke-shs.de/', $this->pages('https://www.stadtwerke-shs.de/', ['gartenhallenbad/oeffnungszeiten.html'])],
+            'awo-steinhagen' => ['guetersloh', 'AWO Ortsverein Steinhagen', SportProvider::KIND_OTHER, 'Steinhagen', 'https://www.awo-ortsverein-steinhagen.de/', $this->pages('https://www.awo-ortsverein-steinhagen.de/', ['was-wann-wo/'])],
+            'dlrg-verl' => ['guetersloh', 'DLRG Ortsgruppe Verl', SportProvider::KIND_CLUB, 'Verl', 'https://verl.dlrg.de/', [
+                ['https://verl.dlrg.de/informieren/trainingszeiten/', 'Hallenplan[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
+            ]],
+            'ttc-verl' => ['guetersloh', 'TTC 1972 Verl', SportProvider::KIND_CLUB, 'Verl', 'http://www.ttcverl.de/', $this->pages('http://www.ttcverl.de/', ['training.php'])],
+            'hallenbad-verl' => ['guetersloh', 'Verler Hallenbad', SportProvider::KIND_MUNICIPALITY, 'Verl', 'https://www.verl.de/', $this->pages('https://www.verl.de/', ['freizeit-kultur/sport/hallenbad.html'])],
+            'sportfreunde-loxten' => ['guetersloh', 'Sportfreunde Loxten', SportProvider::KIND_CLUB, 'Versmold', 'https://www.sportfreunde-loxten.de/', $this->pages('https://www.sportfreunde-loxten.de/', [
+                'aerobic-gruppe', 'bauch-beine-po-ruecken-gymnastik', 'mittwochsmanner', 'freitagsmanner', 'purzelturnen', 'seniorensport',
+            ])],
+            'spvg-hesselteich' => ['guetersloh', 'Spvg Hesselteich-Siedinghausen', SportProvider::KIND_CLUB, 'Versmold', 'https://www.spvg-hesselteich.de/', $this->pages('https://www.spvg-hesselteich.de/', [''])],
+            'parkbad-versmold' => ['guetersloh', 'Parkbad Versmold', SportProvider::KIND_MUNICIPALITY, 'Versmold', 'https://www.versmold.de/', $this->pages('https://www.versmold.de/', ['de/freizeit-und-tourismus/parkbad/Kurse.php'])],
+            // The page keeps the plan of the last season above the current one.
+            'bv-werther' => ['guetersloh', 'BV Werther 1920', SportProvider::KIND_CLUB, 'Werther (Westf.)', 'https://www.bvwerther.de/', [
+                ['https://www.bvwerther.de/trainingsplan-platzbelegung-jugend/', 'Trainingsplan-BV-Werther[^/]*\.pdf', SportPageFetcher::FOLLOW_LAST],
+            ]],
         ];
     }
 
