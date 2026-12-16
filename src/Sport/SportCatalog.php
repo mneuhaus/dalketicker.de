@@ -24,14 +24,14 @@ final class SportCatalog
      */
     private const GROUPS = [
         'ball' => ['Ballsport', [
-            'fussball' => ['Fußball', 'Walking Football', 'Futsal', 'Minikicker', 'Bambini'],
+            'fussball' => ['Fußball', 'Walking Football', 'Geh-Fußball', 'Futsal', 'Minikicker', 'Bambini', 'Fußballtennis'],
             'handball' => ['Handball'],
-            'basketball' => ['Basketball'],
+            'basketball' => ['Basketball', 'Rollstuhlbasketball'],
             'volleyball' => ['Volleyball', 'Beachvolleyball', 'Mixed-Volleyball'],
             'hockey' => ['Hockey', 'Floorball', 'Unihockey', 'Einradhockey', 'Skaterhockey'],
-            'football' => ['American Football', 'Flag Football', 'Rugby', 'Baseball'],
+            'football' => ['American Football', 'Flag Football', 'Rugby', 'Baseball', 'Cricket'],
             'frisbee' => ['Ultimate Frisbee', 'Frisbee', 'Ultimate'],
-            'ballspiele' => ['Ballspiele', 'Ballschule', 'Ballspielgruppe', 'Völkerball', 'Faustball', 'Prellball'],
+            'ballspiele' => ['Ballspiele', 'Ballschule', 'Ballspielgruppe', 'Völkerball', 'Faustball', 'Prellball', 'Kin-Ball', 'Kinball'],
         ]],
         'rueckschlag' => ['Tennis & Rückschlag', [
             'tennis' => ['Tennis'],
@@ -48,7 +48,7 @@ final class SportCatalog
             'akrobatik' => ['Akrobatik & Cheerleading', 'Akrobatik', 'Cheerleading', 'Rhönrad', 'Rope Skipping', 'Seilspringen', 'Parkour'],
         ]],
         'fitness' => ['Fitness & Kraft', [
-            'fitness' => ['Fitness', 'Fitnessgymnastik', 'Fitness-Gymnastik', 'Bodyforming', 'Bodyworkout', 'Bauch Beine Po', 'Zirkeltraining', 'Functional Training', 'Bootcamp', 'Crossfit', 'HIIT', 'Tabata', 'Ganzkörpertraining', 'Konditionstraining', 'Workout', 'Aerobic', 'Step-Aerobic'],
+            'fitness' => ['Fitness', 'Fitnessgymnastik', 'Fitness-Gymnastik', 'Bodyforming', 'Bodyworkout', 'Bauch Beine Po', 'Zirkeltraining', 'Functional Training', 'Bootcamp', 'Crossfit', 'HIIT', 'Tabata', 'Ganzkörpertraining', 'Konditionstraining', 'Workout', 'Aerobic', 'Step-Aerobic', 'Fatburner', 'Bodystyling', 'Problemzonengymnastik', 'Indoor Cycling', 'Spinning', 'Jumping Fitness', 'Drums Alive'],
             'zumba' => ['Zumba', 'Dance Fitness'],
             'kraftsport' => ['Kraftsport', 'Krafttraining', 'Gewichtheben', 'Gerätetraining'],
         ]],
@@ -57,8 +57,8 @@ final class SportCatalog
             'pilates' => ['Pilates'],
             'entspannung' => ['Entspannung', 'Qigong', 'Qi Gong', 'Tai Chi', 'Taiji', 'Autogenes Training', 'Progressive Muskelentspannung', 'Meditation', 'Faszientraining'],
             'ruecken' => ['Rückenfit', 'Wirbelsäulengymnastik', 'Rückenschule', 'Rückengymnastik', 'Rückentraining'],
-            'rehasport' => ['Rehasport', 'Reha-Sport', 'Herzsport', 'Koronarsport', 'Lungensport', 'Sport in der Krebsnachsorge', 'Sport fürs Herz'],
-            'seniorensport' => ['Seniorensport', 'Fit ab 50', 'Fit ab 60', '50plus', 'Sitzgymnastik', 'Hockergymnastik', 'Sturzprävention', 'Seniorengymnastik'],
+            'rehasport' => ['Rehasport', 'Reha-Sport', 'Herzsport', 'Koronarsport', 'Lungensport', 'Sport in der Krebsnachsorge', 'Sport fürs Herz', 'Funktionstraining', 'Diabetessport'],
+            'seniorensport' => ['Seniorensport', 'Fit ab 50', 'Fit ab 60', '50plus', 'Sitzgymnastik', 'Hockergymnastik', 'Sturzprävention', 'Seniorengymnastik', 'Rollatorsport'],
         ]],
         'laufen' => ['Laufen & Leichtathletik', [
             'laufen' => ['Laufen', 'Lauftreff', 'Jogging', 'Laufgruppe', 'Lauftraining'],
@@ -80,12 +80,12 @@ final class SportCatalog
             'judo' => ['Judo'],
             'karate' => ['Karate'],
             'taekwondo' => ['Taekwondo'],
-            'boxen' => ['Boxen', 'Kickboxen', 'Thaiboxen'],
+            'boxen' => ['Boxen', 'Kickboxen', 'Thaiboxen', 'Fitnessboxen'],
             'jujutsu' => ['Ju-Jutsu', 'Jiu-Jitsu', 'Jujutsu'],
             'aikido' => ['Aikido'],
             'ringen' => ['Ringen'],
             'fechten' => ['Fechten'],
-            'kampfkunst' => ['Kampfkunst', 'Kung Fu', 'Wing Tsun', 'Iaido', 'Bujinkan', 'Capoeira', 'Kendo', 'Krav Maga'],
+            'kampfkunst' => ['Kampfkunst', 'Kung Fu', 'Wing Tsun', 'Ving Tsun', 'Wing Chun', 'Hapkido', 'Hap Ki Do', 'Kempo', 'Shaolin Kempo', 'Arnis', 'Modern Arnis', 'Budo', 'Iaido', 'Bujinkan', 'Capoeira', 'Kendo', 'Krav Maga'],
             'selbstverteidigung' => ['Selbstverteidigung', 'Selbstbehauptung'],
         ]],
         'tanz' => ['Tanzen', [
@@ -104,8 +104,8 @@ final class SportCatalog
             'voltigieren' => ['Voltigieren'],
         ]],
         'zielsport' => ['Zielsport & Spiel', [
-            'schiessen' => ['Sportschießen', 'Schießsport', 'Schießen', 'Luftgewehr'],
-            'bogenschiessen' => ['Bogenschießen'],
+            'schiessen' => ['Sportschießen', 'Schießsport', 'Schießen', 'Luftgewehr', 'Luftpistole', 'Kleinkaliber', 'Sportschützen', 'Sommerbiathlon'],
+            'bogenschiessen' => ['Bogenschießen', 'Bogensport', 'Feldbogen', '3D-Bogen'],
             'darts' => ['Darts', 'Dart'],
             'boule' => ['Boule', 'Pétanque', 'Petanque', 'Boccia'],
             'billard' => ['Billard', 'Karambolage', 'Snooker'],
@@ -209,6 +209,18 @@ final class SportCatalog
     public static function label(string $sport): string
     {
         return self::sports()[$sport] ?? self::sports()[self::OTHER];
+    }
+
+    /** @return list<string> what else a sport goes by, besides its label */
+    public static function otherNames(string $sport): array
+    {
+        foreach (self::GROUPS as [, $members]) {
+            if (isset($members[$sport])) {
+                return \array_slice($members[$sport], 1);
+            }
+        }
+
+        return [];
     }
 
     public static function groupOf(string $sport): string

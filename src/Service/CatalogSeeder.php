@@ -158,8 +158,13 @@ final class CatalogSeeder
     }
 
     /**
-     * The pilot: five clubs in five towns, each publishing its whole programme
-     * in another form (cards, a table, running text, a PDF, a club platform).
+     * The first five are the pilot: clubs in five towns, each publishing its
+     * whole programme in another form (cards, a table, running text, a PDF, a
+     * club platform). The rest fills the map: every town of the district, and
+     * what the pilot hardly had (martial arts, archery and shooting, swimming,
+     * rehabilitation sport). A club whose departments keep their times on
+     * pages of their own gets one entry per page, so every offer links to the
+     * page it stands on.
      *
      * @return array<string, array{0: string, 1: string, 2: string, 3: string, 4: string, 5: list<array{0: string, 1: ?string, 2: ?string}>}>
      *                                                                                                                                  slug => [region, name, kind, town, website, [[page, link rule, link mode]]]
@@ -175,6 +180,7 @@ final class CatalogSeeder
             ]],
             'tv-verl' => ['guetersloh', 'TV Verl von 1912', SportProvider::KIND_CLUB, 'Verl', 'https://tv-verl.de/', [
                 ['https://tv-verl.de/sportangebote/', null, null],
+                ['https://tv-verl.de/kooperationen/geh-treff-verl/', null, null],
             ]],
             // The plan is a PDF whose file name carries its month.
             'tv-werther' => ['guetersloh', 'TV Werther 04', SportProvider::KIND_CLUB, 'Werther (Westf.)', 'https://www.tv-werther.de/', [
@@ -184,7 +190,130 @@ final class CatalogSeeder
             'sv-spexard' => ['guetersloh', 'SV Spexard 1950', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.svspexard.de/', [
                 ['https://www.svspexard.de/de/sportangebot/deinen-sport-finden/sportsuche/', 'Special_Club_SearchList108_page=\d+', SportPageFetcher::FOLLOW_ALL],
             ]],
+
+            // Gütersloh
+            'guetersloher-tv' => ['guetersloh', 'Gütersloher Turnverein von 1879', SportProvider::KIND_CLUB, 'Gütersloh', 'https://gtv1879.de/', [
+                ['https://judo.gtv1879.de/2014/09/27/trainingszeiten/', null, null],
+            ]],
+            'guetersloher-judo-club' => ['guetersloh', 'Gütersloher Judo Club 1970', SportProvider::KIND_CLUB, 'Gütersloh', 'https://gjc-1970.jimdofree.com/', $this->pages('https://gjc-1970.jimdofree.com/', [''])],
+            'grsv-guetersloh' => ['guetersloh', 'Gesundheits- und Rehabilitationssportverein Gütersloh', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.grsv-gt.de/', $this->pages('https://www.grsv-gt.de/', ['bungsplan'])],
+            'guetersloher-sv-1906' => ['guetersloh', 'Gütersloher Schwimmverein von 1906', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.gsv1906.de/', $this->pages('https://www.gsv1906.de/', ['wir-im-gsv/trainingszeiten/'])],
+            'dlrg-guetersloh' => ['guetersloh', 'DLRG Ortsgruppe Gütersloh', SportProvider::KIND_CLUB, 'Gütersloh', 'https://guetersloh.dlrg.de/', $this->pages('https://guetersloh.dlrg.de/', ['training-und-kurse/trainingszeiten/'])],
+            'tv-isselhorst' => ['guetersloh', 'Turnverein Isselhorst von 1894', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.turnverein-isselhorst.de/', $this->pages('https://www.turnverein-isselhorst.de/', [
+                'kurse/', 'abteilungen/gehtreff/', 'abteilungen/judo/', 'abteilungen/leichtathletik/', 'abteilungen/tischtennis/',
+                'abteilungen/turnen/', 'abteilungen/volleyball/', 'abteilungen/walking/',
+            ])],
+            'tus-friedrichsdorf' => ['guetersloh', 'TuS Friedrichsdorf 1900', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.tus-friedrichsdorf.de/', $this->pages('https://www.tus-friedrichsdorf.de/', [
+                'breitensport/trainingszeiten-2/', 'badminton/trainingszeiten/', 'fussball-jugend/trainingszeiten-3/', 'fussball-senioren/trainingszeiten-1/',
+                'kunstturnen/trainingszeiten-4/', 'rhytm-sportgymnastik/trainingszeiten-6/', 'shaolin-kempo/trainingszeiten-7/',
+            ])],
+            'tsc-gruen-weiss-casino' => ['guetersloh', 'TSC Grün-Weiß-Casino Gütersloh', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.gwc-gt.de/', $this->pages('https://www.gwc-gt.de/', ['termine/'])],
+            'cvjm-guetersloh' => ['guetersloh', 'CVJM Gütersloh', SportProvider::KIND_CLUB, 'Gütersloh', 'https://cvjm-guetersloh.de/', $this->pages('https://cvjm-guetersloh.de/', ['sport'])],
+            'djk-guetersloh' => ['guetersloh', 'DJK Gütersloh 1923', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.djkguetersloh.de/', $this->pages('https://www.djkguetersloh.de/abteilungen/', [
+                'laufsport/', 'kinder-breitensport/', 'tanzsport/', 'karambolage-billard/', 'walking-nordic-walking/', 'gesundheitssport/',
+                'tischtennis/', 'volleyball/', 'badminton/', 'fussballtennis/',
+            ])],
+            'flg-guetersloh' => ['guetersloh', 'FLG Gütersloh (Freizeit-Laufgruppe)', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.flg-guetersloh.de/', $this->pages('https://www.flg-guetersloh.de/', ['walking-nordic-walking/'])],
+            'postsv-guetersloh' => ['guetersloh', 'Postsportverein Gütersloh von 1951', SportProvider::KIND_CLUB, 'Gütersloh', 'https://postsportverein-guetersloh.de/', $this->pages('https://postsportverein-guetersloh.de/', ['lauftreffs/'])],
+            'sv-pavenstaedt' => ['guetersloh', 'Schützenverein Pavenstädt', SportProvider::KIND_CLUB, 'Gütersloh', 'https://svpavenstaedt.de/', $this->pages('https://svpavenstaedt.de/sport/', [
+                '3d-feldbogen/', 'world-archery/', 'luftgewehr-luftpistole/',
+            ])],
+            'gehtreffs-guetersloh' => ['guetersloh', 'Gütersloher Gehtreffs (Stadt Gütersloh)', SportProvider::KIND_MUNICIPALITY, 'Gütersloh', 'https://www.guetersloh.de/', $this->pages('https://www.guetersloh.de/', ['de/leben-in-guetersloh/sport/bewegungsangebote.php'])],
+
+            // Rheda-Wiedenbrück
+            'karate-asahi' => ['guetersloh', 'Karateverein Asahi', SportProvider::KIND_CLUB, 'Rheda-Wiedenbrück', 'https://www.asahi-karate.net/', $this->pages('https://www.asahi-karate.net/', ['trainingszeiten'])],
+            'wiedenbruecker-tv' => ['guetersloh', 'Wiedenbrücker TV 1887', SportProvider::KIND_CLUB, 'Rheda-Wiedenbrück', 'https://xn--wiedenbrckertv-nsb.de/', $this->pages('https://xn--wiedenbrckertv-nsb.de/Abteilungen/', [
+                'Aikido/', 'Badminton/', 'Frauengymnastik/', 'Geraeteturnen/', 'Handball/', 'Judo/', 'Kinderturnen/', 'Kraftraum/', 'Leichtathletik/',
+                'Reha-Sport/1/', 'Rugby/', 'Schwimmen/', 'Seniorengymnastik/', 'Shaolin-Kempo/', 'Spiel-und-Sport/', 'Trampolin/', 'Volleyball/',
+                'Walking-Nordic-Walking/',
+            ])],
+            'tsg-rheda' => ['guetersloh', 'TSG Rheda', SportProvider::KIND_CLUB, 'Rheda-Wiedenbrück', 'https://tsg-rheda.de/', $this->pages('https://tsg-rheda.de/sportangebot/', [
+                'handball/trainingszeiten-handball/', 'badminton/trainingszeiten-badminton/', 'judo/training/',
+            ])],
+            'dlrg-rheda-wiedenbrueck' => ['guetersloh', 'DLRG Ortsgruppe Rheda-Wiedenbrück', SportProvider::KIND_CLUB, 'Rheda-Wiedenbrück', 'https://rheda-wiedenbrueck.dlrg.de/', $this->pages('https://rheda-wiedenbrueck.dlrg.de/', ['kurse-und-sicherheit/trainingszeiten/'])],
+
+            // Halle (Westf.)
+            'karate-dojo-halle' => ['guetersloh', 'Karate Dojo Halle', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://www.karate-dojo-halle.de/', $this->pages('https://www.karate-dojo-halle.de/', ['?page=trainingszeiten'])],
+            'sc-halle' => ['guetersloh', 'SC Halle 1919', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://www.sc-halle.de/', $this->pages('https://www.sc-halle.de/', ['gymnastik'])],
+            'tg-hoerste' => ['guetersloh', 'TG Hörste', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://xn--tghrste-c1a.de/', $this->pages('https://xn--tghrste-c1a.de/', ['verein/trainingszeiten/'])],
+            'dlrg-halle' => ['guetersloh', 'DLRG Ortsgruppe Halle', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://halle-we.dlrg.de/', $this->pages('https://halle-we.dlrg.de/', ['kurse-und-seminare/trainingszeiten/'])],
+
+            // Borgholzhausen
+            'rsv-borgholzhausen' => ['guetersloh', 'RSV Borgholzhausen', SportProvider::KIND_CLUB, 'Borgholzhausen', 'https://rsv-borgholzhausen.de/', $this->pages('https://rsv-borgholzhausen.de/', ['sportangebot'])],
+            'boxsportverein-borgholzhausen' => ['guetersloh', 'Boxsportverein Borgholzhausen', SportProvider::KIND_CLUB, 'Borgholzhausen', 'http://www.boxsportverein-borgholzhausen.de/', $this->pages('http://www.boxsportverein-borgholzhausen.de/', ['Training'])],
+            'lc-solbad-ravensberg' => ['guetersloh', 'LC Solbad Ravensberg', SportProvider::KIND_CLUB, 'Borgholzhausen', 'https://www.lcsolbad.de/', $this->pages('https://www.lcsolbad.de/', ['abteilungen/walking/walking-training/'])],
+
+            // Versmold
+            'sv-knetterhausen' => ['guetersloh', 'Schießverein Knetterhausen', SportProvider::KIND_CLUB, 'Versmold', 'https://svknetterhausen.com/', $this->pages('https://svknetterhausen.com/', ['trainingszeiten/'])],
+            'spvg-versmold' => ['guetersloh', 'Spvg Versmold', SportProvider::KIND_CLUB, 'Versmold', 'https://www.spvg-versmold.de/', [
+                ['https://www.spvg-versmold.de/breitensport.html', null, null],
+                ['https://www.schwimmen-versmold.de/', null, null],
+            ]],
+            'sc-peckeloh' => ['guetersloh', 'SC Peckeloh 1960', SportProvider::KIND_CLUB, 'Versmold', 'https://www.sc-peckeloh.de/', [
+                ['https://www.sc-peckeloh.de/badminton/', null, null],
+                ['https://www.sc-peckeloh.de/breitensport/erwachsene/aks-karate/', null, null],
+                ['https://www.sc-peckeloh.de/breitensport/kinder/aks-karate/', null, null],
+                // The courses change with every season, so their pages are found by a rule.
+                ['https://www.sc-peckeloh.de/breitensport/kurse/', '/breitensport/kurse/[^/]+/$', SportPageFetcher::FOLLOW_ALL],
+            ]],
+
+            // Steinhagen
+            'tus-brockhagen' => ['guetersloh', 'TuS Einigkeit Brockhagen', SportProvider::KIND_CLUB, 'Steinhagen', 'http://tus-brockhagen.de/', $this->pages('http://tus-brockhagen.de/', ['home/verein/hallen-belegung/'])],
+            'tsv-amshausen' => ['guetersloh', 'TSV Amshausen 1924', SportProvider::KIND_CLUB, 'Steinhagen', 'https://tsv-amshausen.de/', $this->pages('https://tsv-amshausen.de/', [''])],
+            'sc-steinhagen-amshausen' => ['guetersloh', 'Schwimmclub Steinhagen-Amshausen', SportProvider::KIND_CLUB, 'Steinhagen', 'https://scsa.de/', $this->pages('https://scsa.de/', ['trainingszeiten-schwimmen/'])],
+
+            // Schloß Holte-Stukenbrock
+            'tg-sende' => ['guetersloh', 'TG Sende 1919', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://www.tg-sende.de/', $this->pages('https://www.tg-sende.de/', ['uebungszeiten/'])],
+            'fc-stukenbrock' => ['guetersloh', 'FC Stukenbrock', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://fc-stukenbrock.de/', $this->pages('https://fc-stukenbrock.de/', ['breitensport_jugend/', 'breitensport_erwachsene/'])],
+            'vfb-schloss-holte' => ['guetersloh', 'VfB Schloß Holte 1919', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://www.vfbschlossholte.de/', $this->pages('https://www.vfbschlossholte.de/', ['taekwondo/'])],
+            'psv-stukenbrock-senne' => ['guetersloh', 'PSV Stukenbrock-Senne', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://psv-stukenbrock-senne.de/', $this->pages('https://psv-stukenbrock-senne.de/', [
+                'budo/judo/', 'budo/karate/', 'breitensport/kurse/',
+            ])],
+            'dlrg-schloss-holte-stukenbrock' => ['guetersloh', 'DLRG Ortsgruppe Schloß Holte-Stukenbrock', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://schloss-holte-stukenbrock.dlrg.de/', $this->pages('https://schloss-holte-stukenbrock.dlrg.de/', ['training-ausbildung/trainingszeiten/'])],
+            'laufspass-sende' => ['guetersloh', 'Laufspass SW Sende', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://laufspass.swsende.de/', $this->pages('https://laufspass.swsende.de/', ['treff/treffpunkte/'])],
+
+            // Rietberg
+            'dlrg-rietberg' => ['guetersloh', 'DLRG Ortsgruppe Rietberg', SportProvider::KIND_CLUB, 'Rietberg', 'https://rietberg.dlrg.de/', $this->pages('https://rietberg.dlrg.de/', ['kurse-und-sicherheit/trainingszeiten/'])],
+            'westfalia-neuenkirchen' => ['guetersloh', 'TuS Westfalia Neuenkirchen', SportProvider::KIND_CLUB, 'Rietberg', 'https://tus-westfalia-neuenkirchen.de/', $this->pages('https://tus-westfalia-neuenkirchen.de/', [
+                'lauftreff', 'sportgruppen', 'tanzgruppen', 'breitensportdamen', 'herren-breitensport', 'seniorensport', 'boule',
+            ])],
+
+            // Langenberg
+            'sv-benteler' => ['guetersloh', 'SV 56 Benteler', SportProvider::KIND_CLUB, 'Langenberg', 'https://sv-benteler.de/', $this->pages('https://sv-benteler.de/', ['trainingszeiten'])],
+            'tve-langenberg' => ['guetersloh', 'TV Einigkeit Langenberg', SportProvider::KIND_CLUB, 'Langenberg', 'https://www.tve-langenberg.de/', $this->pages('https://www.tve-langenberg.de/', [
+                'bodyforming', 'eltern-kind-turnen', 'fitness-fuer-sie', 'fit-mit-rita', 'fitnessgymnastik', 'flotte-truppe', 'kampfsportfitness',
+                'kinderturnen', 'leichtathletik-fuer-kinder', 'laufen', 'leistungsturnen', 'maedchenturnen', 'jungenturnen', 'radwandern', 'schwimmen',
+                'selbstverteidigung-fuer-frauen-maedchen', 'seniorenturnen', 'tischtennis', 'triathlon', 'ving-tsun', 'walking',
+            ])],
+            'gruen-weiss-langenberg' => ['guetersloh', 'SV Grün-Weiß Langenberg-Benteler 1928', SportProvider::KIND_CLUB, 'Langenberg', 'https://www.gruen-weiss-langenberg.de/', $this->pages('https://www.gruen-weiss-langenberg.de/', ['trainingszeiten'])],
+
+            // Harsewinkel
+            'sw-marienfeld' => ['guetersloh', 'SW Marienfeld 1930', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://sw-marienfeld.de/', $this->pages('https://sw-marienfeld.de/', [
+                'hallensport/gymnastik-fitness/trainingszeiten/', 'hallensport/tischtennis/trainingszeiten/', 'hallensport/badminton/gruppen-_-trainingszeiten/',
+                'hallensport/basketball/trainingszeiten/', 'hallensport/volleyball/trainingszeiten/', 'darts-_-skat/darts/trainingszeiten-_-adresse/',
+                'freiluftsport/lauftreff/', 'freiluftsport/lg-marienfeld/lauftreff/',
+            ])],
+            'tsg-harsewinkel' => ['guetersloh', 'TSG Harsewinkel von 1925', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://www.tsg-harsewinkel.de/', $this->pages('https://www.tsg-harsewinkel.de/', ['turnen'])],
+
+            // Herzebrock-Clarholz
+            'herzebrocker-sv' => ['guetersloh', 'Herzebrocker SV', SportProvider::KIND_CLUB, 'Herzebrock-Clarholz', 'https://sport.herzebrockersv.de/', $this->pages('https://sport.herzebrockersv.de/', [
+                'abteilungen/gymnastik-fitness-gesundheit', 'abteilungen/kinderturnen', 'abteilungen/handball/trainingszeiten',
+                'abteilungen/tischtennis/trainingszeiten', 'hapkido-2',
+            ])],
+            'dlrg-herzebrock-clarholz' => ['guetersloh', 'DLRG Ortsgruppe Herzebrock-Clarholz', SportProvider::KIND_CLUB, 'Herzebrock-Clarholz', 'https://herzebrock-clarholz.dlrg.de/', $this->pages('https://herzebrock-clarholz.dlrg.de/', ['ausbildung/schwimmtraining/'])],
         ];
+    }
+
+    /**
+     * Plain pages below one address, none of them with a link rule.
+     *
+     * @param list<string> $paths
+     *
+     * @return list<array{0: string, 1: null, 2: null}>
+     */
+    private function pages(string $base, array $paths): array
+    {
+        return array_map(static fn (string $path): array => [$base.$path, null, null], $paths);
     }
 
     /** Create demo venues + events (throwaway content for the test run). Idempotent. */

@@ -27,6 +27,9 @@ final class SportPageFetcher
     private const MAX_FOLLOWED = 12;
     private const PAUSE_MICROSECONDS = 500_000;
 
+    /** The host asked last: a club with twenty pages gets them one at a time, not in a burst. */
+    private ?string $lastHost = null;
+
     public function __construct(private readonly HttpClientInterface $http)
     {
     }
@@ -65,7 +68,6 @@ final class SportPageFetcher
             $documents[] = $this->document($url, $body, false);
         }
         foreach ($links as $link) {
-            usleep(self::PAUSE_MICROSECONDS);
             [$linkedBody, $linkedIsPdf] = $this->get($link);
             $documents[] = $this->document($link, $linkedBody, $linkedIsPdf);
         }
@@ -100,6 +102,13 @@ final class SportPageFetcher
     /** @return array{0: string, 1: bool} body and whether it is a PDF */
     private function get(string $url): array
     {
+        $host = parse_url($url, \PHP_URL_HOST);
+        $host = \is_string($host) ? $host : null;
+        if ($host !== null && $host === $this->lastHost) {
+            usleep(self::PAUSE_MICROSECONDS);
+        }
+        $this->lastHost = $host;
+
         try {
             $response = $this->http->request('GET', $url, [
                 'headers' => ['User-Agent' => self::USER_AGENT, 'Accept' => 'text/html,application/pdf;q=0.9,*/*;q=0.5'],

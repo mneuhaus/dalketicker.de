@@ -49,6 +49,16 @@ final class SportCatalogTest extends TestCase
         self::assertSame('walking', SportCatalog::match('Nordic Walking'));
         self::assertSame('tischfussball', SportCatalog::match('Kicker'));
         self::assertSame('schiessen', SportCatalog::match('Schießsport'));
+        self::assertSame('bogenschiessen', SportCatalog::match('Bogensport'));
+        self::assertSame('kampfkunst', SportCatalog::match('Hap Ki Do'));
+    }
+
+    public function testASportsOtherNamesComeWithoutItsLabel(): void
+    {
+        self::assertContains('Bogensport', SportCatalog::otherNames('bogenschiessen'));
+        self::assertNotContains('Bogenschießen', SportCatalog::otherNames('bogenschiessen'));
+        self::assertSame([], SportCatalog::otherNames('schach'));
+        self::assertSame([], SportCatalog::otherNames('gibt-es-nicht'));
     }
 
     public function testTheLongestKnownNameInALabelWins(): void

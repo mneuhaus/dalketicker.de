@@ -220,7 +220,10 @@ final class SportExtractor
         foreach (SportCatalog::groups() as $group => $label) {
             $members = [];
             foreach (SportCatalog::sportsIn($group) as $slug) {
-                $members[] = $slug.' ('.SportCatalog::label($slug).')';
+                // The other names tell the model where a club's own word
+                // belongs ("Bogensport", "Hapkido", "Rückenfit").
+                $others = SportCatalog::otherNames($slug);
+                $members[] = $slug.' ('.SportCatalog::label($slug).($others !== [] ? '; auch '.implode(', ', $others) : '').')';
             }
             $sports[] = '- '.$label.': '.implode(', ', $members);
         }
