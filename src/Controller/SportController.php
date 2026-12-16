@@ -68,9 +68,11 @@ final class SportController extends AbstractController
         }
         $providers = $this->offers->providers($region, $now, $preview);
 
-        // A ticker without a map of its towns has no map view; asking for it shows the timetable.
+        // A ticker without a map of its towns has no map view, and one with
+        // nothing to show yet has no views at all: both fall back to the
+        // timetable, which then says the section is being set up.
         $shapes = $this->maps->forRegion($region);
-        $mode = $filter->view === SportFilter::VIEW_MAP && $shapes === null ? SportFilter::VIEW_TIMETABLE : $filter->view;
+        $mode = $providers === [] || ($filter->view === SportFilter::VIEW_MAP && $shapes === null) ? SportFilter::VIEW_TIMETABLE : $filter->view;
 
         return $this->render('sport/index.html.twig', [
             'view' => 'sport',
