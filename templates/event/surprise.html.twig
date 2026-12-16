@@ -52,7 +52,9 @@
 
                             {# Desktop: full details inline, so no need to open the detail page. #}
                             <div class="hidden md:block mt-3 space-y-3">
-                                {% if event.venue and event.venue.fullAddress %}
+                                {# Without a street the address is just the town, which the
+                                   line above already names. #}
+                                {% if event.venue and event.venue.fullAddress != event.venue.city %}
                                     <p class="text-sm text-ink/55">{{ event.venue.fullAddress }}</p>
                                 {% endif %}
                                 {% if event.organizer %}
