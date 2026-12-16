@@ -25,6 +25,8 @@ final class SportChecker
 {
     /** With at least this many offers shown, a reading that finds fewer than half of them is not believed. */
     private const SHRINK_GUARD_FROM = 10;
+    /** From this many time ranges on the pages on, a reading of fewer than half of them is pointed out. */
+    private const THIN_READING_FROM = 10;
 
     public function __construct(
         private readonly SportPageFetcher $fetcher,
@@ -80,10 +82,12 @@ final class SportChecker
 
         $drafts = [];
         $dropped = 0;
+        $timeRanges = 0;
         try {
             $known = $this->knownGroups($provider);
             foreach ($read as [$page, $documents]) {
                 foreach ($documents as $document) {
+                    $timeRanges += PageText::timeRangeCount($document['text']);
                     $found = $this->extractor->extract($provider->getName(), $provider->getCity(), $document['text'], known: $known);
                     $dropped += $found['dropped'];
                     foreach ($found['drafts'] as $draft) {
@@ -110,7 +114,9 @@ final class SportChecker
         foreach ($read as [$page, , $hash]) {
             $page->markRead($hash, $now);
         }
-        $provider->recordRun($now, SportProvider::STATUS_OK, $report->summary().($dropped > 0 ? sprintf(' %d gemeldete Zeiten verworfen (nicht im Seitentext).', $dropped) : ''));
+        $provider->recordRun($now, SportProvider::STATUS_OK, $report->summary()
+            .($dropped > 0 ? sprintf(' %d gemeldete Zeiten verworfen (nicht im Seitentext).', $dropped) : '')
+            .self::thinReadingHint($timeRanges, \count($drafts)));
         $this->em->flush();
 
         return true;
@@ -142,6 +148,19 @@ final class SportChecker
         }
 
         return array_values($known);
+    }
+
+    /**
+     * A dense plan (a grid with a column per hall, team names as codes) is
+     * sometimes read only in part, and nothing in the result says so. The
+     * pages' own count of time ranges does: far more of them than offers is
+     * worth a look, even though opening hours and the like explain some.
+     */
+    private static function thinReadingHint(int $timeRanges, int $read): string
+    {
+        return $timeRanges >= self::THIN_READING_FROM && $read * 2 < $timeRanges
+            ? sprintf(' Auffällig: %d Zeitspannen im Seitentext, nur %d Zeiten gelesen. Bitte mit der Seite vergleichen.', $timeRanges, $read)
+            : '';
     }
 
     private function fail(SportProvider $provider, \DateTimeImmutable $now, string $message): bool
