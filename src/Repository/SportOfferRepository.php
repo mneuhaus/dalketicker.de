@@ -9,6 +9,7 @@ use App\Entity\SportOffer;
 use App\Entity\SportProvider;
 use App\Sport\SportCatalog;
 use App\Sport\SportFilter;
+use App\Sport\SportGoals;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -102,6 +103,35 @@ class SportOfferRepository extends ServiceEntityRepository
         $rows = $this->listed($region, $now, $withPending)->select('DISTINCT o.city AS city')->orderBy('o.city', 'ASC')->getQuery()->getArrayResult();
 
         return array_values(array_filter(array_column($rows, 'city')));
+    }
+
+    /**
+     * The goals at least one listed offer serves ({@see SportGoals}), in
+     * display order: what the "Wofür" filter offers.
+     *
+     * @return list<string>
+     */
+    public function goals(Region $region, \DateTimeImmutable $now, bool $withPending = false): array
+    {
+        $rows = $this->listed($region, $now, $withPending)
+            ->select('o.sport AS sport, o.title AS title, o.sportLabel AS label, o.note AS note')
+            ->getQuery()
+            ->getArrayResult();
+
+        $goals = array_keys(SportGoals::labels());
+        $served = [];
+        foreach ($rows as $row) {
+            foreach ($goals as $goal) {
+                if (!isset($served[$goal]) && SportGoals::serves($goal, (string) $row['sport'], self::goalText($row))) {
+                    $served[$goal] = true;
+                }
+            }
+            if (\count($served) === \count($goals)) {
+                break;
+            }
+        }
+
+        return array_values(array_filter($goals, static fn (string $goal): bool => isset($served[$goal])));
     }
 
     /** @return list<array{slug: string, name: string, n: int}> the providers that have listed offers */
@@ -244,9 +274,47 @@ class SportOfferRepository extends ServiceEntityRepository
         if ($filter->provider !== null) {
             $qb->andWhere('p.slug = :provider')->setParameter('provider', $filter->provider);
         }
+        if ($filter->goal !== null) {
+            $ids = $this->idsServing($filter->goal);
+            // An empty IN () is not valid SQL.
+            $ids === [] ? $qb->andWhere('1 = 0') : $qb->andWhere('o.id IN (:goalIds)')->setParameter('goalIds', $ids);
+        }
         if ($filter->q !== null) {
             $qb->andWhere('LOWER(o.title) LIKE :q OR LOWER(o.sportLabel) LIKE :q OR LOWER(o.location) LIKE :q OR LOWER(p.name) LIKE :q OR LOWER(o.note) LIKE :q')
                 ->setParameter('q', '%'.addcslashes(mb_strtolower($filter->q), '%_\\').'%');
         }
+    }
+
+    /**
+     * The offers that serve a goal. A goal is not a column: it is read from
+     * sport, name and note each time, so the lists in {@see SportGoals} can
+     * change without touching the data. Status, region and the rest are the
+     * surrounding query's business.
+     *
+     * @return list<int>
+     */
+    private function idsServing(string $goal): array
+    {
+        $rows = $this->createQueryBuilder('g')
+            ->select('g.id AS id, g.sport AS sport, g.title AS title, g.sportLabel AS label, g.note AS note')
+            ->andWhere('g.status IN (:listable)')
+            ->setParameter('listable', [SportOffer::STATUS_PUBLISHED, SportOffer::STATUS_PENDING])
+            ->getQuery()
+            ->getArrayResult();
+
+        $ids = [];
+        foreach ($rows as $row) {
+            if (SportGoals::serves($goal, (string) $row['sport'], self::goalText($row))) {
+                $ids[] = (int) $row['id'];
+            }
+        }
+
+        return $ids;
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function goalText(array $row): string
+    {
+        return implode(' ', array_filter([$row['title'] ?? null, $row['label'] ?? null, $row['note'] ?? null], 'is_string'));
     }
 }

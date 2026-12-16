@@ -11,6 +11,7 @@ use App\Search\EventFilter;
 use App\Service\RegionContext;
 use App\Sport\SportCatalog;
 use App\Sport\SportFilter;
+use App\Sport\SportGoals;
 use App\Sport\SportMap;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -94,7 +95,15 @@ final class SportController extends AbstractController
             'sportCounts' => $sportCounts,
             'cities' => $this->offers->cities($region, $now, $preview),
             'providers' => $providers,
-            'sportEvents' => $this->events->findUpcoming(new EventFilter(categorySlugs: ['sport']), 6, 0, $region),
+            'goals' => array_intersect_key(SportGoals::labels(), array_flip($this->offers->goals($region, $now, $preview))),
+            // Next to the weekly times: dated sport events, or with a goal
+            // chosen the courses and talks that serve it, whatever their category.
+            'sportEvents' => $this->events->findUpcoming(
+                $filter->goal !== null ? new EventFilter(titleWords: SportGoals::eventWords($filter->goal)) : new EventFilter(categorySlugs: ['sport']),
+                6,
+                0,
+                $region,
+            ),
         ]);
     }
 

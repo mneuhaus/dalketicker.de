@@ -70,4 +70,18 @@ final class SportFilterTest extends TestCase
         self::assertNull($filter->withoutCity()->city);
         self::assertSame(2, $filter->withoutCity()->weekday);
     }
+
+    public function testAGoalIsASelectionThatStaysWhenDayOrTownAreDropped(): void
+    {
+        $filter = SportFilter::fromRequest(new Request(['ziel' => 'abnehmen', 'ort' => 'Verl', 'tag' => '2']));
+
+        self::assertSame('abnehmen', $filter->goal);
+        self::assertFalse($filter->isEmpty());
+        self::assertSame(['ziel' => 'abnehmen', 'ort' => 'Verl', 'tag' => 2], $filter->toQueryParams());
+        self::assertSame('abnehmen', $filter->withoutWeekday()->goal);
+        self::assertSame('abnehmen', $filter->withoutCity()->goal);
+        self::assertSame(['ort' => 'Verl', 'tag' => 2], $filter->with('ziel', null));
+
+        self::assertNull(SportFilter::fromRequest(new Request(['ziel' => 'reich-werden']))->goal);
+    }
 }

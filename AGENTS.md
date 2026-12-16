@@ -171,6 +171,10 @@ stehen auf der Sportseite daneben.
   nichts), dann den Anbieter in `CatalogSeeder::sportProviderDefs()` eintragen,
   `dalketicker:seed`, `dalketicker:sport:check <kürzel>` und unter
   `/admin/sport` übernehmen. Sperren (403, Login, Bot-Schutz) nicht umgehen.
+  Stehen die Zeiten eines Vereins je Abteilung auf einer eigenen Seite, bekommt
+  jede Seite einen eigenen Eintrag (so verlinkt jedes Angebot auf seine Seite);
+  eine Link-Regel nur, wo die Adressen wechseln. Erst mit `--no-ai` zählen, ob
+  die Seite überhaupt Uhrzeiten trägt.
 - **Seite:** drei Ansichten derselben Auswahl: Wochenplan (ein Wochentag, bei
   wenigen Treffern die ganze Woche), Übersicht (`?ansicht=uebersicht`: wer
   bietet welche Sportart) und Karte (`?ansicht=karte`: die Orte des Kreises mit
@@ -182,6 +186,14 @@ stehen auf der Sportseite daneben.
   Deutschland Zero 2.0). Zur Laufzeit wird nichts von fremden Servern geladen;
   das soll auch so bleiben, wenn später Hallen als Punkte dazukommen (echte
   Kartenkacheln nur nach einem Klick des Besuchers).
+- **Wofür:** Neben Sportart, Ort und Tag lässt sich nach dem Zweck filtern
+  (`?ziel=abnehmen`, Rücken, Ausdauer, Entspannung, Reha, Fit im Alter …). Ein
+  Ziel ist eine Lesart des Tickers und wird nie gespeichert:
+  `App\Sport\SportGoals` leitet es bei jedem Aufruf aus Sportart, Gruppenname
+  und Hinweis ab. Die Listen dort zu ändern wirkt sofort, ohne Migration und
+  ohne neue Auslese. Die Seite sagt dazu, dass das keine Angabe des Vereins
+  ist. Mit gewähltem Ziel zeigt die Randspalte passende Kurse und Vorträge aus
+  dem Ticker (Wörter im Titel, jede Kategorie).
 - **Sichtbarkeit:** Der Menüpunkt "Sport" erscheint je Ticker mit dem ersten
   veröffentlichten Angebot (`sport_available()`). Admins sehen mit
   `/sport?vorschau=1` auch, was noch auf Freigabe wartet.

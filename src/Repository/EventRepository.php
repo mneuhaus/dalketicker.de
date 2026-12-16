@@ -687,6 +687,17 @@ class EventRepository extends ServiceEntityRepository
                 ->setParameter('q', '%'.mb_strtolower($filter->q).'%');
         }
 
+        if ($filter->titleWords !== []) {
+            // The title is the same for a whole series, so the series
+            // collapse needs no copy of this.
+            $any = [];
+            foreach ($filter->titleWords as $i => $word) {
+                $any[] = 'LOWER(e.title) LIKE :titleWord'.$i;
+                $qb->setParameter('titleWord'.$i, '%'.addcslashes(mb_strtolower($word), '%_\\').'%');
+            }
+            $qb->andWhere(implode(' OR ', $any));
+        }
+
         if ($filter->categorySlugs !== []) {
             $sub = $this->createQueryBuilder('ec')
                 ->select('ec.id')

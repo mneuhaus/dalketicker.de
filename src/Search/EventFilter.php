@@ -30,6 +30,7 @@ final class EventFilter
     /**
      * @param list<string> $categorySlugs
      * @param list<int>    $savedIds
+     * @param list<string> $titleWords
      */
     public function __construct(
         public ?string $q = null,
@@ -41,6 +42,8 @@ final class EventFilter
         public bool $onlySaved = false,
         public array $savedIds = [],
         public ?string $course = null,
+        /** Only events with one of these words in the title; set in code, not by a visitor. */
+        public array $titleWords = [],
     ) {
     }
 

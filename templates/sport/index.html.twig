@@ -5,7 +5,7 @@
    each selection has an address that can be shared and needs no script. #}
 
 {% block title %}Sport {{ current_region.areaInPhrase }}: Training und Kurse nach Wochentag – {{ site_name }}{% endblock %}
-{% block meta_description %}Wann und wo trainiert wer {{ current_region.areaInPhrase }}? Wochenzeiten der Vereine für Fußball, Turnen, Tischtennis, Schwimmen, Laufen und mehr, nach Sportart, Ort und Wochentag.{% endblock %}
+{% block meta_description %}Wann und wo trainiert wer {{ current_region.areaInPhrase }}? Wochenzeiten der Vereine für Fußball, Turnen, Kampfsport, Schwimmen, Laufen und mehr, nach Sportart, Ort und Wochentag oder nach dem, wofür es gut sein soll: Abnehmen, Rücken, Ausdauer, Entspannung.{% endblock %}
 
 {% macro chip(label, href, active, count, icon) %}
     <a href="{{ href }}" {{ active ? 'aria-current="true"' }} class="{{ active ? 'chip-active' : 'chip-muted' }}">
@@ -80,6 +80,14 @@
 
     {# The quieter filters. #}
     <dl class="grid grid-cols-[4.6rem_minmax(0,1fr)] sm:grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 items-center sm:items-baseline text-sm mb-7 border-y border-black/5 py-4">
+        {# What it should be good for, across all sports. #}
+        {% if goals is not empty %}
+            <dt class="text-xs font-semibold uppercase tracking-wide text-ink/40">Wofür</dt>
+            <dd class="-mr-4 pr-4 sm:mr-0 sm:pr-0 flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible whitespace-nowrap">
+                {# The chosen one leads: on a phone the row scrolls and it would be out of sight. #}
+                {% for key, label in goals|filter((l, k) => k == filter.goal) + goals|filter((l, k) => k != filter.goal) %}{{ _self.chip(label, path(self, filter.with('ziel', filter.goal == key ? null : key)), filter.goal == key, null) }}{% endfor %}
+            </dd>
+        {% endif %}
         {% if cities|length > 1 %}
             <dt class="text-xs font-semibold uppercase tracking-wide text-ink/40">Ort</dt>
             <dd class="-mr-4 pr-4 sm:mr-0 sm:pr-0 flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible whitespace-nowrap">
@@ -100,13 +108,33 @@
         </dd>
         {% if providers|length > 1 %}
             <dt class="text-xs font-semibold uppercase tracking-wide text-ink/40">Anbieter</dt>
-            <dd class="-mr-4 pr-4 sm:mr-0 sm:pr-0 flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible whitespace-nowrap">
-                {% for provider in providers %}{{ _self.chip(provider.name, path(self, filter.with('anbieter', filter.provider == provider.slug ? null : provider.slug)), filter.provider == provider.slug, null) }}{% endfor %}
+            <dd class="min-w-0">
+                {# A handful of names fits in a row; dozens fold away until someone wants them. #}
+                {% if providers|length <= 8 %}
+                    <div class="-mr-4 pr-4 sm:mr-0 sm:pr-0 flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible whitespace-nowrap">
+                        {% for provider in providers %}{{ _self.chip(provider.name, path(self, filter.with('anbieter', filter.provider == provider.slug ? null : provider.slug)), filter.provider == provider.slug, null) }}{% endfor %}
+                    </div>
+                {% else %}
+                    {% set chosen = providers|filter(p => p.slug == filter.provider)|first %}
+                    <details class="group">
+                        <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 {{ chosen ? 'chip-active' : 'chip-muted' }} [&::-webkit-details-marker]:hidden">
+                            {{ chosen ? chosen.name : 'Alle ' ~ providers|length ~ ' Anbieter' }}
+                            <svg class="w-3.5 h-3.5 transition group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </summary>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            {% for provider in providers %}{{ _self.chip(provider.name, path(self, filter.with('anbieter', filter.provider == provider.slug ? null : provider.slug)), filter.provider == provider.slug, provider.n) }}{% endfor %}
+                        </div>
+                    </details>
+                {% endif %}
             </dd>
         {% endif %}
     </dl>
 
     {% endif %}{# totalListed #}
+
+    {% if filter.goal and goals[filter.goal] is defined and totalListed > 0 %}
+        <p class="-mt-3 mb-6 text-sm text-ink/55 max-w-2xl">„{{ goals[filter.goal] }}“ ist eine Auswahl des {{ site_name }}s nach Art des Angebots, kein Versprechen der Vereine. Ob eine Gruppe zu dir passt, klärt am besten ein Probetraining.</p>
+    {% endif %}
 
     {# Three ways to read the same selection. #}
     {% if totalListed > 0 %}
@@ -310,7 +338,7 @@
         </section>
         {% if sportEvents is not empty %}
             <aside class="bg-white rounded-2xl border border-black/5 shadow-sm p-4">
-                <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/40 mb-1">Sporttermine im Ticker</h2>
+                <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/40 mb-1">{{ filter.goal ? 'Kurse und Termine dazu im Ticker' : 'Sporttermine im Ticker' }}</h2>
                 <div class="divide-y divide-black/5">
                     {% for event in sportEvents %}
                         <div>
@@ -319,7 +347,7 @@
                         </div>
                     {% endfor %}
                 </div>
-                <a href="{{ path('event_index', {kategorie: ['sport']}) }}" class="mt-2 inline-block text-sm text-brand-700 hover:underline">Alle Sporttermine</a>
+                {% if not filter.goal %}<a href="{{ path('event_index', {kategorie: ['sport']}) }}" class="mt-2 inline-block text-sm text-brand-700 hover:underline">Alle Sporttermine</a>{% endif %}
             </aside>
         {% endif %}
     </div>
