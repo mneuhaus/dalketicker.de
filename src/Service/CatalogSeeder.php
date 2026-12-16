@@ -453,6 +453,10 @@ final class CatalogSeeder
         // this is no facts-only source. It still re-lists theatre, library and
         // VHS dates, whose own feeds stay the canonical entry.
         $out['auf_schluer'][7] = ['aggregator' => true];
+        // The town calendar re-lists kulturig, Gartenschaupark and library
+        // dates; their own feeds stay canonical (kulturig may show images, the
+        // town calendar may not).
+        $out['stadt_rietberg'][7] = ['aggregator' => true];
         // Also lists Kloster Wiedenbrück, VHS and A2 Forum dates.
         $out['flora_westfalica'][7] = ['aggregator' => true];
 

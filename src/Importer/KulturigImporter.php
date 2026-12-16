@@ -15,6 +15,11 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * artist, a "Fr. 05.06.26" date, "Beginn: HH:MM Uhr", venue + address), so we
  * read them straight from the markup. (The page has no JSON-LD, which is why the
  * generic jsonld importer found nothing.)
+ *
+ * kulturig allowed showing its images on 2026-12-16, on the condition that the
+ * photographer named under an image is credited. The list carries the image
+ * (the largest rendition of the item's <picture>); a caption is read where the
+ * markup has one, otherwise the source is credited.
  */
 #[AutoconfigureTag('app.source_importer')]
 final class KulturigImporter implements SourceImporter
@@ -119,8 +124,41 @@ final class KulturigImporter implements SourceImporter
             city: $city,
             categorySlug: $this->mapCategory($title.' '.$artist),
             sourceUrl: $detailUrl,
+            imageUrl: $this->imageUrl($node, $base),
+            imageCredit: $this->imageCredit($node),
             externalId: 'kulturig-'.substr(sha1($start->format('Y-m-d').'|'.ImportedEvent::normalizeTitle($title)), 0, 16),
         );
+    }
+
+    /** The widest <source> of the item's picture, else the plain <img>. */
+    private function imageUrl(Crawler $node, string $base): ?string
+    {
+        $best = null;
+        $bestWidth = -1;
+        foreach ($node->filter('.cyt-eventcalendar-list-item-image source[srcset]') as $source) {
+            $source = new Crawler($source);
+            $width = preg_match('/min-width:\s*(\d+)px/', (string) $source->attr('media'), $m) === 1 ? (int) $m[1] : 0;
+            $src = trim(explode(' ', trim((string) $source->attr('srcset')))[0]);
+            if ($src !== '' && $width > $bestWidth) {
+                $best = $src;
+                $bestWidth = $width;
+            }
+        }
+        if ($best === null) {
+            $img = $node->filter('.cyt-eventcalendar-list-item-image img[src]');
+            $best = $img->count() > 0 ? trim((string) $img->first()->attr('src')) : '';
+        }
+
+        return $best !== '' ? $this->absolute($base, $best) : null;
+    }
+
+    /** The photographer as captioned under the image, if the item names one. */
+    private function imageCredit(Crawler $node): ?string
+    {
+        $caption = $this->text($node, '.cyt-eventcalendar-list-item-image figcaption, .cyt-eventcalendar-list-item-image .copyright, .cyt-eventcalendar-list-item-image .caption');
+        $caption = trim((string) preg_replace('/^(bild|foto)\s*:\s*/iu', '', $caption));
+
+        return $caption !== '' ? mb_substr($caption, 0, 255) : null;
     }
 
     private function mapCategory(string $haystack): string
