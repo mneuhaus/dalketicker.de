@@ -160,6 +160,7 @@ final class RededupCommand extends Command
 
         $rescued = $this->rescueStrandedDuplicates($events, $groups, $now, $dryRun, $promoted);
         $flips += $rescued;
+        $flips += $this->preferOrganizerInAiMerges($events, $dryRun, $promoted);
 
         if (!$dryRun) {
             $this->em->flush();
@@ -280,6 +281,60 @@ final class RededupCommand extends Command
             if (!isset($aiDupIds[(int) $e->getId()])) {
                 $changes += $this->promote($e, $now, $dryRun, $promoted, 'Key ohne Published-Pendant');
             }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * A fuzzy AI merge ("DAVE GOODMAN - Solo Concert" = "Solo Concert") names
+     * its own winner, and the key pass above never sees the pair because the
+     * keys differ. Where that winner is a calendar re-listing the event and the
+     * loser is the organizer's own feed, turn the pair around: the organizer's
+     * entry carries the link, the text and the image we may show.
+     *
+     * @param Event[]      $events   upcoming published/duplicate events
+     * @param list<string> $promoted log lines, appended to
+     *
+     * @return int number of pairs turned around
+     */
+    private function preferOrganizerInAiMerges(array $events, bool $dryRun, array &$promoted): int
+    {
+        $backed = array_flip(array_map(intval(...), $this->db->fetchFirstColumn(
+            'SELECT duplicate_event_id FROM ai_dedup_decision WHERE active = true AND duplicate_event_id IS NOT NULL',
+        )));
+
+        $changes = 0;
+        foreach ($events as $own) {
+            $listed = $own->getDuplicateOf();
+            if ($own->getStatus() !== EventStatus::Duplicate || $listed === null || !isset($backed[(int) $own->getId()])) {
+                continue;
+            }
+            if ($listed->getStatus() !== EventStatus::Published || !$listed->getSource()->isAggregator()
+                || $own->getSource()->isAggregator() || !$own->getSource()->isEnabled()) {
+                continue;
+            }
+
+            if (!$dryRun) {
+                $own->setStatus(EventStatus::Published)->setDuplicateOf(null);
+                $listed->setStatus(EventStatus::Duplicate)->setDuplicateOf($own);
+                // Other copies that hung on the re-listing follow to the new canonical.
+                foreach ($events as $other) {
+                    if ($other !== $own && $other->getDuplicateOf() === $listed) {
+                        $other->setDuplicateOf($own);
+                    }
+                }
+                $this->db->executeStatement(
+                    'UPDATE ai_dedup_decision SET duplicate_event_id = :listed, canonical_event_id = :own WHERE active = true AND duplicate_event_id = :own AND canonical_event_id = :listed',
+                    ['own' => $own->getId(), 'listed' => $listed->getId()],
+                );
+                $this->db->executeStatement(
+                    'UPDATE ai_dedup_decision SET canonical_event_id = :own WHERE active = true AND canonical_event_id = :listed AND duplicate_event_id <> :own',
+                    ['own' => $own->getId(), 'listed' => $listed->getId()],
+                );
+            }
+            $promoted[] = sprintf('%s (#%d, %s) — Veranstalterquelle vor Sammelkalender', $own->getTitle(), $own->getId(), $own->getSource()->getImporter());
+            ++$changes;
         }
 
         return $changes;
