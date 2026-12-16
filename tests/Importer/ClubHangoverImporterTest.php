@@ -49,6 +49,24 @@ final class ClubHangoverImporterTest extends TestCase
         self::assertSame(['2031-12-24', '2031-07-05'], array_map(static fn (ImportedEvent $e): string => $e->startsAt->format('Y-m-d'), $events));
     }
 
+    public function testAWeekdayThatFitsNoNearbyYearMarksALeftoverText(): void
+    {
+        // Next year's 16th of December, announced on the weekday before the right one.
+        $date = new \DateTimeImmutable('first day of December next year');
+        $date = $date->setDate((int) $date->format('Y'), 12, 16);
+        $days = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+        $right = $days[(int) $date->format('N') - 1];
+        // A weekday no 16.12. has in last, this or next year.
+        $taken = [];
+        foreach ([-1, 0, 1] as $offset) {
+            $taken[] = $days[(int) $date->modify(sprintf('%+d year', $offset - 1))->format('N') - 1];
+        }
+        $wrong = array_values(array_diff($days, $taken))[0];
+
+        self::assertSame([], $this->import("<h1>Alte Party</h1><p>Am $wrong, 16.12. heißt es wieder tanzen.</p>"));
+        self::assertCount(1, $this->import("<h1>Musterparty</h1><p>Am $right, 16.12.".$date->format('Y').' heißt es tanzen.</p>'));
+    }
+
     public function testAHeadingWithoutADateIsNoParty(): void
     {
         self::assertSame([], $this->import('<h1>Location</h1><p>Unsere Räume mitten in der Stadt.</p>'));

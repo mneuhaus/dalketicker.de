@@ -151,8 +151,10 @@ final class ClubHangoverImporter implements SourceImporter
 
     /**
      * Build the date. With an explicit year, use it. Otherwise pick the year
-     * (last/this/next) that lands closest to today, preferring a match for the
-     * given weekday so "Samstag 23.05" can't resolve to a non-Saturday year.
+     * (last/this/next) that lands closest to today and falls on the weekday
+     * the text names, so "Samstag 23.05" can't resolve to a non-Saturday year.
+     * A weekday that fits none of the three years marks a text left over from
+     * an earlier year: no date, and so no party, rather than a wrong one.
      */
     private function build(int $day, int $month, ?int $year, ?int $weekday, \DateTimeImmutable $now): ?\DateTimeImmutable
     {
@@ -169,10 +171,10 @@ final class ClubHangoverImporter implements SourceImporter
             if ($cand === null) {
                 continue;
             }
-            $matchesWeekday = $weekday === null || (int) $cand->format('N') === $weekday;
-            $distance = abs($cand->getTimestamp() - $now->getTimestamp());
-            // Weekday mismatch is heavily penalised but not impossible (typo tolerance).
-            $score = $distance + ($matchesWeekday ? 0 : 400 * 86400);
+            if ($weekday !== null && (int) $cand->format('N') !== $weekday) {
+                continue;
+            }
+            $score = abs($cand->getTimestamp() - $now->getTimestamp());
             if ($bestScore === null || $score < $bestScore) {
                 $bestScore = $score;
                 $best = $cand;
