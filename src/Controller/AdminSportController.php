@@ -80,6 +80,38 @@ final class AdminSportController extends AbstractController
         return $this->redirectToRoute('admin_sport', ['_fragment' => 'anbieter-'.$id]);
     }
 
+    /** Show or hide the sports a provider offers without publishing times ("Zeiten auf Anfrage"). */
+    #[Route('/anbieter/{id}/sportarten', name: 'admin_sport_listed', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function listed(int $id, Request $request): RedirectResponse
+    {
+        $provider = $this->providers->find($id);
+        if ($provider instanceof SportProvider && $this->isCsrfTokenValid('sport_listed', (string) $request->request->get('_token'))) {
+            $provider->setListedSportsShown(!$provider->isListedSportsShown());
+            $this->em->flush();
+        }
+
+        return $this->redirectToRoute('admin_sport', ['_fragment' => 'anbieter-'.$id]);
+    }
+
+    /** The same for every provider at once: the first look at a new batch of clubs. */
+    #[Route('/sportarten/alle', name: 'admin_sport_listed_all', methods: ['POST'])]
+    public function listedAll(Request $request): RedirectResponse
+    {
+        if ($this->isCsrfTokenValid('sport_listed_all', (string) $request->request->get('_token'))) {
+            $shown = 0;
+            foreach ($this->providers->findForAdmin() as $provider) {
+                if ($provider->getListedSports() !== [] && !$provider->isListedSportsShown()) {
+                    $provider->setListedSportsShown(true);
+                    ++$shown;
+                }
+            }
+            $this->em->flush();
+            $this->addFlash('success', sprintf('Sportarten ohne Zeiten: bei %d Anbietern eingeblendet.', $shown));
+        }
+
+        return $this->redirectToRoute('admin_sport');
+    }
+
     #[Route('/anbieter/{id}/toggle', name: 'admin_sport_toggle', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function toggle(int $id, Request $request): RedirectResponse
     {

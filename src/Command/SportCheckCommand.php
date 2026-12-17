@@ -70,7 +70,8 @@ final class SportCheckCommand extends Command
 
         $slugs = array_map('strval', (array) $input->getArgument('providers'));
         if ($input->getOption('all')) {
-            $providers = $this->providers->findEnabled($region);
+            // A provider without a page has nothing to check: it only names its sports.
+            $providers = array_values(array_filter($this->providers->findEnabled($region), static fn (SportProvider $p): bool => !$p->getPages()->isEmpty()));
         } elseif ($slugs !== []) {
             $providers = [];
             foreach ($slugs as $slug) {

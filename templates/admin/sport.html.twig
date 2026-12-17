@@ -19,6 +19,17 @@
         </div>
     {% endif %}
 
+    {# Sports a provider offers without publishing times: shown as "Zeiten auf Anfrage" once let through. #}
+    {% set hiddenListed = providers|filter(p => p.listedSports is not empty and not p.listedSportsShown)|length %}
+    {% if hiddenListed > 0 %}
+        <form method="post" action="{{ path('admin_sport_listed_all') }}" class="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-950"
+              onsubmit="return confirm('Bei allen {{ hiddenListed }} Anbietern die Sportarten ohne Zeiten einblenden?')">
+            <input type="hidden" name="_token" value="{{ csrf_token('sport_listed_all') }}">
+            <span>{{ hiddenListed }} Anbieter nennen Sportarten, für die keine Zeiten im Netz stehen. Sie erscheinen in der Übersicht als „Zeiten auf Anfrage“, sobald du sie einblendest.</span>
+            <button class="rounded-lg bg-sky-700 text-white font-medium px-3 py-1.5 hover:bg-sky-800 transition">Alle einblenden</button>
+        </form>
+    {% endif %}
+
     <div class="space-y-4">
         {% for provider in providers %}
             {% set open = review[provider.id] ?? [] %}
@@ -34,6 +45,8 @@
                                 <span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs font-medium">gelesen</span>
                             {% elseif provider.lastStatus == 'unchanged' %}
                                 <span class="rounded-full bg-black/5 text-ink/60 px-2 py-0.5 text-xs font-medium">unverändert</span>
+                            {% elseif provider.pages is empty %}
+                                <span class="rounded-full bg-black/5 text-ink/60 px-2 py-0.5 text-xs font-medium">keine Zeiten im Netz</span>
                             {% else %}
                                 <span class="rounded-full bg-amber-100 text-amber-900 px-2 py-0.5 text-xs font-medium">noch nie geprüft</span>
                             {% endif %}
@@ -43,6 +56,13 @@
                         <p class="mt-1 text-xs text-ink/50">
                             {% for status, label in statusLabels %}{% if count[status] ?? 0 %}<span class="mr-3">{{ count[status] }} {{ label }}</span>{% endif %}{% endfor %}
                         </p>
+                        {% if provider.listedSports is not empty %}
+                            <form method="post" action="{{ path('admin_sport_listed', {id: provider.id}) }}" class="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink/60">
+                                <input type="hidden" name="_token" value="{{ csrf_token('sport_listed') }}">
+                                <span>Ohne Zeiten genannt: {{ provider.listedSports|map(s => sport_label(s))|join(', ') }}</span>
+                                <button class="rounded-md border border-black/10 px-2 py-0.5 hover:bg-black/5 transition">{{ provider.listedSportsShown ? 'eingeblendet, ausblenden' : 'einblenden' }}</button>
+                            </form>
+                        {% endif %}
                         {# A club with a page per department has twenty of them: they fold away. #}
                         {% set pageList %}
                             {% for page in provider.pages %}<span class="block"><a href="{{ page.url }}" target="_blank" rel="noopener" class="text-brand-700 hover:underline break-all">{{ page.url }}</a>{% if page.followPattern %} <span class="text-ink/40">(folgt Links: {{ page.followPattern }})</span>{% endif %}</span>{% endfor %}

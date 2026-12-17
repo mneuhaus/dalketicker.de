@@ -23,7 +23,7 @@ final class SlotList
     private const DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
     /** Bookings that are no offer to anyone: the school's own lessons and its day care. */
-    private const SCHOOL_USE = '/(?:grund|haupt|real|gesamt|sekundar|förder|berufs|ganztags)sch\w{0,3}le|gymnasium|kindergarten|\bkita\b|\bogg?s\b|ganztag|schulsport/iu';
+    private const SCHOOL_USE = '/(?:grund|haupt|real|gesamt|sekundar|förder|berufs|ganztags)sch\w{0,3}le|gymnasium|kindergarten|\bkita\b|\bogg?s\b|ganztag|schulsport|schul-?\s?ag\b/iu';
 
     /**
      * The plan as one booking per line, under the plan's own title; null when

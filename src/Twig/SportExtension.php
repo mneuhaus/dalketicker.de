@@ -33,6 +33,7 @@ final class SportExtension extends AbstractExtension
             new TwigFunction('sport_review_count', $this->offers->countNeedingReview(...)),
             // File names (without .svg) in assets/sport-icons.
             new TwigFunction('sport_icon', SportCatalog::icon(...)),
+            new TwigFunction('sport_label', SportCatalog::label(...)),
             new TwigFunction('sport_group_icon', SportCatalog::groupIcon(...)),
         ];
     }

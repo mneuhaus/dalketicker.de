@@ -6,7 +6,9 @@ namespace App\Controller;
 
 use App\Entity\SportOffer;
 use App\Repository\EventRepository;
+use App\Entity\SportProvider;
 use App\Repository\SportOfferRepository;
+use App\Repository\SportProviderRepository;
 use App\Search\EventFilter;
 use App\Service\RegionContext;
 use App\Sport\SportCatalog;
@@ -35,6 +37,7 @@ final class SportController extends AbstractController
 
     public function __construct(
         private readonly SportOfferRepository $offers,
+        private readonly SportProviderRepository $sportProviders,
         private readonly EventRepository $events,
         private readonly RegionContext $regions,
         private readonly SportMap $maps,
@@ -81,7 +84,7 @@ final class SportController extends AbstractController
             'preview' => $preview,
             'mode' => $mode,
             'hasMap' => $shapes !== null,
-            'overview' => $mode === SportFilter::VIEW_OVERVIEW ? $this->overview($all) : [],
+            'overview' => $mode === SportFilter::VIEW_OVERVIEW ? $this->overview($all, $this->sportProviders->findWithListedSports($region, $preview), $filter) : [],
             'map' => $mode === SportFilter::VIEW_MAP && $shapes !== null ? $this->map($shapes, $this->offers->townCounts($region, $week, $now, $preview)) : null,
             'days' => $day === null ? array_filter($byDay) : [$day => $byDay[$day]],
             'dayCounts' => array_map('count', $byDay),
@@ -111,12 +114,16 @@ final class SportController extends AbstractController
      * Who offers which sport where, without the times: sport group, then
      * sport, then one line per provider with its towns and training days.
      *
-     * @param list<SportOffer> $offers
+     * A provider that names a sport without publishing times for it comes
+     * last in the sport's row, as "Zeiten auf Anfrage".
      *
-     * @return array<string, array<string, array{sport: string, count: int, providers: array<string, array{name: string, slug: string, cities: list<string>, days: list<int>, count: int}>}>>
-     *                                                                                                                                                                                 group => sport name => entry
+     * @param list<SportOffer>    $offers
+     * @param list<SportProvider> $naming providers that name sports of theirs, with or without times
+     *
+     * @return array<string, array<string, array{sport: string, count: int, providers: array<string, array{name: string, slug: string, cities: list<string>, days: list<int>, count: int}>, onRequest: list<array{name: string, city: string, website: ?string}>}>>
+     *                                                                                                                                                                                                                                                       group => sport name => entry
      */
-    private function overview(array $offers): array
+    private function overview(array $offers, array $naming, SportFilter $filter): array
     {
         $found = [];
         foreach ($offers as $offer) {
@@ -124,7 +131,7 @@ final class SportController extends AbstractController
             $name = $offer->getSportName();
             $slug = $offer->getProvider()->getSlug();
 
-            $entry = $found[$group][$name] ?? ['sport' => $offer->getSport(), 'count' => 0, 'providers' => []];
+            $entry = $found[$group][$name] ?? ['sport' => $offer->getSport(), 'count' => 0, 'providers' => [], 'onRequest' => []];
             $provider = $entry['providers'][$slug] ?? ['name' => $offer->getProvider()->getName(), 'slug' => $slug, 'cities' => [], 'days' => [], 'count' => 0];
             ++$entry['count'];
             ++$provider['count'];
@@ -137,6 +144,29 @@ final class SportController extends AbstractController
             }
             $entry['providers'][$slug] = $provider;
             $found[$group][$name] = $entry;
+        }
+
+        // A sport without times fits no day, hour or age: it shows only as
+        // long as the selection asks for none of them.
+        if ($filter->weekday === null && $filter->daypart === null && $filter->audience === null && $filter->gender === null && $filter->q === null && $filter->goal === null) {
+            foreach ($naming as $provider) {
+                if (($filter->city !== null && $provider->getCity() !== $filter->city) || ($filter->provider !== null && $provider->getSlug() !== $filter->provider)) {
+                    continue;
+                }
+                foreach ($provider->getListedSports() as $sport) {
+                    $group = SportCatalog::groupOf($sport);
+                    if (($filter->sport !== null && $sport !== $filter->sport) || ($filter->group !== null && $group !== $filter->group)) {
+                        continue;
+                    }
+                    $name = SportCatalog::label($sport);
+                    $entry = $found[$group][$name] ?? ['sport' => $sport, 'count' => 0, 'providers' => [], 'onRequest' => []];
+                    // With times of its own for the sport, the provider is in the row already.
+                    if (!isset($entry['providers'][$provider->getSlug()])) {
+                        $entry['onRequest'][] = ['name' => $provider->getName(), 'city' => $provider->getCity(), 'website' => $provider->getWebsite()];
+                        $found[$group][$name] = $entry;
+                    }
+                }
+            }
         }
 
         // Groups in the catalogue's order, the sports of each by name.

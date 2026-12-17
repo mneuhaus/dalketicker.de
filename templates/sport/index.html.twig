@@ -170,7 +170,7 @@
                             <h3 class="font-medium text-ink leading-snug flex items-center gap-2">
                                 {{ include('sport/_icon.html.twig', {name: sport_icon(entry.sport), class: 'w-5 h-5 shrink-0'}) }}
                                 <a href="{{ path(self, filter.with('sportart', entry.sport)|filter((v, k) => k != 'ansicht') + {tag: 'woche'}) }}" class="hover:text-brand-700">{{ name }}</a>
-                                <span class="ml-1 text-xs font-normal text-ink/40">{{ entry.count }} {{ entry.count == 1 ? 'Zeit' : 'Zeiten' }}</span>
+                                {% if entry.count > 0 %}<span class="ml-1 text-xs font-normal text-ink/40">{{ entry.count }} {{ entry.count == 1 ? 'Zeit' : 'Zeiten' }}</span>{% endif %}
                             </h3>
                             <ul class="space-y-1 text-sm">
                                 {% for provider in entry.providers %}
@@ -180,6 +180,15 @@
                                         <span class="text-xs text-ink/45 tabular-nums">{{ provider.days|map(d => dayNames[d]|slice(0, 2))|join(' ') }}</span>
                                     </li>
                                 {% endfor %}
+                                {% if entry.onRequest is not empty %}
+                                    <li class="text-ink/60">
+                                        <span class="text-xs uppercase tracking-wide text-ink/40">Zeiten auf Anfrage</span>
+                                        {% for other in entry.onRequest %}
+                                            {%- if other.website %}<a href="{{ other.website }}" target="_blank" rel="noopener" class="text-brand-700 hover:underline">{{ other.name }}</a>{% else %}{{ other.name }}{% endif %}
+                                            <span class="text-ink/45">{{ other.city }}</span>{{ not loop.last ? ' ·' }}
+                                        {% endfor %}
+                                    </li>
+                                {% endif %}
                             </ul>
                         </div>
                     {% endfor %}

@@ -18,6 +18,7 @@ use App\Repository\EventRepository;
 use App\Repository\RegionRepository;
 use App\Repository\SourceRepository;
 use App\Repository\SportProviderRepository;
+use App\Sport\ListedProviders;
 use App\Sport\SportPageFetcher;
 use App\Repository\VenueRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -153,6 +154,16 @@ final class CatalogSeeder
             foreach ($pages as [$url, $followPattern, $followMode]) {
                 ($provider->findPage($url) ?? new SportPage($provider, $url))->setFollow($followPattern, $followMode);
             }
+            $this->em->persist($provider);
+        }
+
+        // Providers that name their sports without times to read: no page,
+        // nothing to check. Whether their sports show is the admin's choice
+        // and stays as it is.
+        $region = $this->regions['guetersloh'] ?? $this->regionRepo->findByKey('guetersloh');
+        foreach ($region !== null ? ListedProviders::guetersloh() : [] as $slug => [$name, $kind, $city, $website, $sports]) {
+            $provider = $this->sportProviderRepo->findBySlug($slug, $region) ?? new SportProvider($region, $slug, $name, $city);
+            $provider->setName($name)->setKind($kind)->setCity($city)->setWebsite($website)->setListedSports($sports);
             $this->em->persist($provider);
         }
     }

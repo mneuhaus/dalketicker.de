@@ -30,6 +30,27 @@ class SportProviderRepository extends ServiceEntityRepository
         return $this->findBy($region !== null ? ['enabled' => true, 'region' => $region] : ['enabled' => true], ['name' => 'ASC']);
     }
 
+    /**
+     * The providers that name sports of theirs, with or without times: those
+     * an admin has let show, or all of them for a preview.
+     *
+     * @return list<SportProvider>
+     */
+    public function findWithListedSports(Region $region, bool $withHidden = false): array
+    {
+        $qb = $this->createQueryBuilder('p')
+            ->andWhere('p.region = :region')
+            ->andWhere('p.enabled = true')
+            ->andWhere('p.listedSports IS NOT NULL')
+            ->setParameter('region', $region)
+            ->orderBy('p.name', 'ASC');
+        if (!$withHidden) {
+            $qb->andWhere('p.listedSportsShown = true');
+        }
+
+        return array_values($qb->getQuery()->getResult());
+    }
+
     /** @return list<SportProvider> */
     public function findForAdmin(?Region $region = null): array
     {

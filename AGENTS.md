@@ -181,7 +181,8 @@ stehen auf der Sportseite daneben.
   die Seite überhaupt Uhrzeiten trägt. Rasterpläne (eine Tabelle mit einer
   Spalte je Halle oder Platz, Mannschaften als Kürzel) liest die Auslese nur
   lückenhaft und von Lauf zu Lauf verschieden: nicht anbinden, solange es
-  dafür keinen eigenen Leser gibt. Seiten, deren Titel eine Person nennt,
+  dafür keinen eigenen Leser gibt (für PDF-Hallenpläne gibt es zwei, siehe
+  unten). Seiten, deren Titel eine Person nennt,
   bleiben draußen, ebenso Seiten, die erkennbar einen alten Stand zeigen
   (Kursdaten oder "gültig bis" aus dem Vorjahr), und Sammellisten, die nur
   wiederholen, was beim Verein selbst steht. Welche der recherchierten Quellen
@@ -198,6 +199,39 @@ stehen auf der Sportseite daneben.
   Deutschland Zero 2.0). Zur Laufzeit wird nichts von fremden Servern geladen;
   das soll auch so bleiben, wenn später Hallen als Punkte dazukommen (echte
   Kartenkacheln nur nach einem Klick des Besuchers).
+- **Hallenpläne der Städte (PDF):** Als Text sind sie nicht lesbar, deshalb
+  bekommt jede PDF-Seite mit Wochentagen zwei Versuche, bevor sie als
+  Fließtext gilt (`SportPageFetcher::hallPlan`): `App\Sport\RuledTable` für
+  Pläne, die als Raster gezeichnet sind (Wochentage oben, Uhrzeiten links,
+  eine Belegung ist ein Feld von ihrer Anfangs- bis zu ihrer Endlinie; bisher
+  Rietberg), und `App\Sport\SlotList` für Listen mit einer Zeile je Zeitfenster
+  (Schloß Holte-Stukenbrock). Beide bauen die Tabelle aus den gezeichneten
+  Linien nach (`pdftocairo -svg`, `pdftotext -bbox`) und geben je Belegung eine
+  Zeile aus, die dann wie jede Seite gelesen wird. Schulzeiten und Zellen mit
+  Kontaktdaten bleiben draußen, der Fußbereich mit dem Hallenwart gehört nicht
+  zur Tabelle. Bei solchen Plänen ist der Anbieter die Stadt; der Verein steht
+  im Titel ("Tennis (RW Mastholte)"). Borgholzhausens Plan (mehrere Hallen
+  nebeneinander, Zeiten im Zellentext) liest noch keiner der beiden.
+- **Arten von Anbietern:** Verein, Kommune, Bildungsträger, Studio (gewerblich:
+  Fitness- und Kampfsportstudios, Tanzschulen, Praxen; auf der Seite so
+  gekennzeichnet) und sonstige.
+- **Sportarten ohne Zeiten:** Vereine und Studios, die ihre Sportarten nennen,
+  aber keine lesbaren Zeiten veröffentlichen, stehen in
+  `App\Sport\ListedProviders` (aus den Vereinsregistern der Städte und den
+  Seiten der Anbieter). Sie haben keine Seite und werden nie geprüft. In der
+  Übersicht erscheinen sie je Sportart als "Zeiten auf Anfrage", aber erst,
+  wenn ein Admin sie unter `/admin/sport` einblendet
+  (`listed_sports_shown`); der Seed fasst diese Entscheidung nicht an.
+- **Kurse mit Startdatum** sind Termine im Ticker, keine Wochenangebote: Die
+  Sportkurse des SportBildungswerks liest der Importer `sbw_nrw`
+  (Quelle `sbw_guetersloh`), VHS-Kurse kommen über `vhs_gt` und `vhs_re`. Ein
+  Wochenangebot, dessen Hinweis sagt, dass der Kurs vorbei ist ("08.09. bis
+  08.12.", "ab 10.09., 8 Termine"), fällt beim Abgleich weg
+  (`OfferDraft::remarkSaysEnded`).
+- **Doppelungen:** Hallenpläne und Sammellisten nennen, was auch beim Verein
+  steht. Die Freigabeliste markiert solche Zeilen mit "evtl. doppelt" (gleicher
+  Wochentag, gleiche Anfangszeit, gleicher Ort, gleiche Sportart bei einem
+  anderen Anbieter); entscheiden muss ein Mensch.
 - **Wofür:** Neben Sportart, Ort und Tag lässt sich nach dem Zweck filtern
   (`?ziel=abnehmen`, Rücken, Ausdauer, Entspannung, Reha, Fit im Alter …). Ein
   Ziel ist eine Lesart des Tickers und wird nie gespeichert:

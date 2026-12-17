@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Repository\SportProviderRepository;
+use App\Sport\SportCatalog;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
@@ -70,6 +72,20 @@ class SportProvider
     #[ORM\OneToMany(targetEntity: SportPage::class, mappedBy: 'provider', cascade: ['persist', 'remove'], orphanRemoval: true)]
     #[ORM\OrderBy(['id' => 'ASC'])]
     private Collection $pages;
+
+    /**
+     * The sports the provider offers according to its own site or the town's
+     * register, whether or not it publishes times for them. Follows the
+     * catalogue on every seed.
+     *
+     * @var list<string>|null
+     */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $listedSports = null;
+
+    /** Whether an admin has let those sports show ("Zeiten auf Anfrage"). */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $listedSportsShown = false;
 
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastRunAt = null;
@@ -191,6 +207,33 @@ class SportProvider
         if (!$this->pages->contains($page)) {
             $this->pages->add($page);
         }
+
+        return $this;
+    }
+
+    /** @return list<string> sport slugs, in the catalogue's spelling */
+    public function getListedSports(): array
+    {
+        return array_values(array_filter($this->listedSports ?? [], static fn (string $sport): bool => SportCatalog::isSport($sport)));
+    }
+
+    /** @param list<string> $sports */
+    public function setListedSports(array $sports): static
+    {
+        $sports = array_values(array_unique($sports));
+        $this->listedSports = $sports !== [] ? $sports : null;
+
+        return $this;
+    }
+
+    public function isListedSportsShown(): bool
+    {
+        return $this->listedSportsShown;
+    }
+
+    public function setListedSportsShown(bool $shown): static
+    {
+        $this->listedSportsShown = $shown;
 
         return $this;
     }
