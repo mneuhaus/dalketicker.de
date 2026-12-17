@@ -264,7 +264,6 @@ final class CatalogSeeder
             ]],
 
             // Steinhagen
-            'tus-brockhagen' => ['guetersloh', 'TuS Einigkeit Brockhagen', SportProvider::KIND_CLUB, 'Steinhagen', 'http://tus-brockhagen.de/', $this->pages('http://tus-brockhagen.de/', ['home/verein/hallen-belegung/'])],
             'tsv-amshausen' => ['guetersloh', 'TSV Amshausen 1924', SportProvider::KIND_CLUB, 'Steinhagen', 'https://tsv-amshausen.de/', $this->pages('https://tsv-amshausen.de/', [''])],
             'sc-steinhagen-amshausen' => ['guetersloh', 'Schwimmclub Steinhagen-Amshausen', SportProvider::KIND_CLUB, 'Steinhagen', 'https://scsa.de/', $this->pages('https://scsa.de/', ['trainingszeiten-schwimmen/'])],
 
@@ -325,12 +324,8 @@ final class CatalogSeeder
             // The city's list of sport open to people with a disability, most of it at clubs in the neighbouring towns.
             'inklusion-guetersloh' => ['guetersloh', 'Stadt Gütersloh: Inklusive Sportlandschaft', SportProvider::KIND_MUNICIPALITY, 'Gütersloh', 'https://www.guetersloh.de/', $this->pages('https://www.guetersloh.de/', ['de/leben-in-guetersloh/sport/sport-und-inklusion.php'])],
             'baeder-guetersloh' => ['guetersloh', 'Stadtwerke Gütersloh Bäder (Welle, Nordbad)', SportProvider::KIND_MUNICIPALITY, 'Gütersloh', 'https://www.welle-guetersloh.de/', $this->pages('https://shop.welle-guetersloh.de/', ['de/lesson_plans/list/'])],
-            // The overview is a PDF whose name carries its date.
-            'ksb-gehtreffs' => ['guetersloh', 'Kreissportbund Gütersloh: Gehtreffs', SportProvider::KIND_OTHER, 'Gütersloh', 'https://www.ksb-gt.de/', [
-                ['https://www.ksb-gt.de/themen/bewegt-aelter-werden/gehtreffs', 'Gehtreffs[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
-            ]],
             'tanzsport-teuto' => ['guetersloh', 'Tanz-Sport Teuto', SportProvider::KIND_CLUB, 'Borgholzhausen', 'http://www.tanzsportteuto.de/', $this->pages('http://www.tanzsportteuto.de/', [''])],
-            'lindenbad-halle' => ['guetersloh', 'Lindenbad Halle', SportProvider::KIND_MUNICIPALITY, 'Halle (Westf.)', 'https://lindenbad.de/', $this->pages('https://lindenbad.de/', ['kursangebote/', 'vereine-schulen/'])],
+            'lindenbad-halle' => ['guetersloh', 'Lindenbad Halle', SportProvider::KIND_MUNICIPALITY, 'Halle (Westf.)', 'https://lindenbad.de/', $this->pages('https://lindenbad.de/', ['kursangebote/'])],
             'rsg-harsewinkel' => ['guetersloh', 'RSG Harsewinkel 1992', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://www.rsg-harsewinkel.de/', $this->pages('https://www.rsg-harsewinkel.de/', ['abteilungen/'])],
             'rfv-harsewinkel' => ['guetersloh', 'Reit- und Fahrverein Harsewinkel', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://www.rfv-harsewinkel.de/', [
                 ['https://www.rfv-harsewinkel.de/', 'Belegungsplan[^/]*\.pdf', SportPageFetcher::FOLLOW_FIRST],
@@ -414,6 +409,34 @@ final class CatalogSeeder
                 '776622/sh%C3%B4t%C3%B4kan-karate.html', '776619/bogensport.html', '776623/wassergymnastik-aquafit.html', '859783/hula-hoop.html', '776625/gymnastik.html',
             ])],
             'tus-langenheide' => ['guetersloh', 'TuS Langenheide', SportProvider::KIND_CLUB, 'Werther (Westf.)', 'https://tus-langenheide.com/', $this->pages('https://tus-langenheide.com/', ['gymnastik-und-turnen/', 'tischtennis/', 'darts/'])],
+            // Commercial providers, marked as "Studio" on the page.
+            'asia-sport-akademie-guetersloh' => ['guetersloh', 'Asia Sport Akademie Gütersloh', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.asa-gt.de/', $this->pages('https://www.asa-gt.de/', ['kursplan.html'])],
+            'kampfsportcenter-guetersloh' => ['guetersloh', 'KCGT Kampfsportcenter Gütersloh', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.kc-gt.de/', $this->pages('https://www.kc-gt.de/', ['kursplan'])],
+            'kampfsportzentrum-oezdemir' => ['guetersloh', 'Kampfsportzentrum Özdemir', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.kampfsportzentrum-oezdemir.de/', $this->pages('https://www.kampfsportzentrum-oezdemir.de/standorte/', ['guetersloh', 'rietberg', 'verl'])],
+            'm-dance-studio' => ['guetersloh', 'M Dance Studio', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.mdancestudio.de/', $this->pages('https://www.mdancestudio.de/', ['kursplan'])],
+            'mg-motionarts' => ['guetersloh', 'MG.MotionArts', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://mgmotionarts.de/', $this->pages('https://mgmotionarts.de/', [''])],
+            'sport-ballett-neumann' => ['guetersloh', 'Sport & Ballett Neumann', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://sbn-gt.de/', $this->pages('https://sbn-gt.de/', ['project/ballet/'])],
+            'sporttempel-guetersloh' => ['guetersloh', 'Sporttempel Gütersloh', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.sporttempel-gt.de/', $this->pages('https://www.sporttempel-gt.de/', ['trainingsplan/'])],
+            'tanzschule-koelsch' => ['guetersloh', 'Tanzschule Kölsch', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.tanzschule-koelsch.de/', $this->pages('https://www.tanzschule-koelsch.de/', ['de/dance.html'])],
+            'ving-tsun-guetersloh' => ['guetersloh', 'Ving Tsun Kung Fu Schule Gütersloh', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://vingtsun-guetersloh.de/', $this->pages('https://vingtsun-guetersloh.de/', ['training/'])],
+            'ampano-guetersloh' => ['guetersloh', 'ampano Gütersloh', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.ampano.de/', $this->pages('https://www.ampano.de/', ['kursplan'])],
+            'xtrasport-guetersloh' => ['guetersloh', 'XTRASPORT Gütersloh', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.xtrasport.de/', $this->pages('https://www.xtrasport.de/', ['studio/guetersloh/'])],
+            'asia-sport-akademie-halle' => ['guetersloh', 'ASIA Sport Akademie Halle', SportProvider::KIND_STUDIO, 'Halle (Westf.)', 'https://www.asia-halle.de/', $this->pages('https://www.asia-halle.de/', ['termine/'])],
+            'jm-dancemoves' => ['guetersloh', 'JM Dancemoves', SportProvider::KIND_STUDIO, 'Rheda-Wiedenbrück', 'https://www.jm-dancemoves.de/', $this->pages('https://www.jm-dancemoves.de/', [''])],
+            'genesis-rietberg' => ['guetersloh', 'Genesis Vital & Gesundheitsclub Rietberg', SportProvider::KIND_STUDIO, 'Rietberg', 'https://genesis-fitness.de/', $this->pages('https://genesis-fitness.de/', ['rietberg/'])],
+            'genesis-verl' => ['guetersloh', 'Genesis Fitness Verl', SportProvider::KIND_STUDIO, 'Verl', 'https://genesis-fitness.de/', $this->pages('https://genesis-fitness.de/', ['genesis-verl/'])],
+            'hundertzwei-rietberg' => ['guetersloh', 'HUNDERTZWEI Rietberg', SportProvider::KIND_STUDIO, 'Rietberg', 'https://102rietberg.de/', $this->pages('https://102rietberg.de/', ['collections/bewegung-tanz'])],
+            'asia-sport-akademie-shs' => ['guetersloh', 'Asia-Sport-Akademie Schloß Holte-Stukenbrock', SportProvider::KIND_STUDIO, 'Schloß Holte-Stukenbrock', 'https://asia-sportakademie-shs.de/', $this->pages('https://asia-sportakademie-shs.de/', ['kursplan'])],
+            'physio-kordbarlag' => ['guetersloh', 'Physio Kordbarlag (Rehasport)', SportProvider::KIND_STUDIO, 'Schloß Holte-Stukenbrock', 'http://physiokordbarlag.de/', $this->pages('http://physiokordbarlag.de/', [''])],
+            'noya-yoga-steinhagen' => ['guetersloh', 'Noya-Yoga', SportProvider::KIND_STUDIO, 'Steinhagen', 'https://www.noya-yoga.de/', $this->pages('https://www.noya-yoga.de/', ['kurse-preise'])],
+            'power-gym-steinhagen' => ['guetersloh', 'Power Gym Steinhagen', SportProvider::KIND_STUDIO, 'Steinhagen', 'https://www.powergym-st.de/', $this->pages('https://www.powergym-st.de/', [''])],
+            'yoga-premala-steinhagen' => ['guetersloh', 'Yoga Premala', SportProvider::KIND_STUDIO, 'Steinhagen', 'https://www.yogapremala.com/', $this->pages('https://www.yogapremala.com/', ['kurse'])],
+            'tanzschule-tina-droege' => ['guetersloh', 'Tanzschule Tina Dröge', SportProvider::KIND_STUDIO, 'Steinhagen', 'http://tanzschule-tina-droege.de/', $this->pages('http://tanzschule-tina-droege.de/', [''])],
+            'neumann-physio-steinhagen' => ['guetersloh', 'Neumann Physio (Rehasport)', SportProvider::KIND_STUDIO, 'Steinhagen', 'https://www.neumann-physio.de/', $this->pages('https://www.neumann-physio.de/', ['rehasport-steinhagen/'])],
+            'wingtsun-akademie-verl' => ['guetersloh', 'WingTsun Akademie Verl', SportProvider::KIND_STUDIO, 'Verl', 'https://www.wingtsun-selbstverteidigung.de/', $this->pages('https://www.wingtsun-selbstverteidigung.de/', ['standorte/verl/'])],
+            'physiotherapie-versmold' => ['guetersloh', 'Physiotherapie Versmold (Rehasport)', SportProvider::KIND_STUDIO, 'Versmold', 'https://physiotherapie-versmold.de/', $this->pages('https://physiotherapie-versmold.de/', ['rehasport/'])],
+            'fitness-factory-werther' => ['guetersloh', 'Fitness Factory Werther', SportProvider::KIND_STUDIO, 'Werther (Westf.)', 'https://werther.fitness-factories.de/', $this->pages('https://werther.fitness-factories.de/', ['kurse'])],
+            'physiowelt-borgholzhausen' => ['guetersloh', 'Physiowelt Borgholzhausen', SportProvider::KIND_STUDIO, 'Borgholzhausen', 'https://physiowelt-borgholzhausen.de/', $this->pages('https://physiowelt-borgholzhausen.de/', ['kurse/'])],
             'parkbad-versmold' => ['guetersloh', 'Parkbad Versmold', SportProvider::KIND_MUNICIPALITY, 'Versmold', 'https://www.versmold.de/', $this->pages('https://www.versmold.de/', ['de/freizeit-und-tourismus/parkbad/Kurse.php'])],
         ];
     }

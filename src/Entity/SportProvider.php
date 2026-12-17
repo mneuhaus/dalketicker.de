@@ -22,12 +22,15 @@ class SportProvider
     public const KIND_CLUB = 'verein';
     public const KIND_MUNICIPALITY = 'kommune';
     public const KIND_EDUCATION = 'bildung';
+    /** A commercial provider: a gym, a dance school, a martial arts school, a physiotherapy practice. */
+    public const KIND_STUDIO = 'studio';
     public const KIND_OTHER = 'sonstige';
 
     public const KINDS = [
         self::KIND_CLUB => 'Verein',
         self::KIND_MUNICIPALITY => 'Kommune',
         self::KIND_EDUCATION => 'Bildungsträger',
+        self::KIND_STUDIO => 'Studio',
         self::KIND_OTHER => 'Anbieter',
     ];
 

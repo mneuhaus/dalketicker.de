@@ -44,7 +44,8 @@ final class SportGoals
         ],
         'ausdauer' => [
             'label' => 'Ausdauer & Kondition',
-            'sports' => ['laufen', 'walking', 'radsport', 'schwimmen', 'triathlon', 'aquafitness', 'zumba'],
+            // Not every swimming lane of a children's group: endurance is what running, walking and cycling groups are for.
+            'sports' => ['laufen', 'walking', 'radsport', 'triathlon'],
             'words' => ['ausdauer', 'kondition', 'cardio', 'herz-kreislauf', 'herzkreislauf', 'cycling', 'spinning', 'aerobic', 'hiit', 'zirkel'],
             'events' => ['lauftreff', 'volkslauf', 'ausdauer', 'nordic walking', 'halbmarathon', 'cardio'],
         ],

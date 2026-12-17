@@ -314,12 +314,13 @@
                             </p>
                             {% if offer.note %}<p class="mt-0.5 text-xs text-ink/50">{{ offer.note }}</p>{% endif %}
                             <p class="sm:hidden mt-1 text-xs text-ink/50">
-                                <a href="{{ offer.sourceUrl }}" target="_blank" rel="noopener" class="text-brand-700 hover:underline">{{ offer.provider.name }}</a>
+                                <a href="{{ offer.sourceUrl }}" target="_blank" rel="noopener" class="text-brand-700 hover:underline">{{ offer.provider.name }}</a>{% if offer.provider.kind == 'studio' %} (Studio){% endif %}
                                 · {{ offer.lastConfirmedAt ? 'Stand ' ~ offer.lastConfirmedAt|date('d.m.Y') : 'wartet auf Freigabe' }}
                             </p>
                         </div>
                         <div class="hidden sm:block text-right text-sm leading-snug">
                             <a href="{{ offer.sourceUrl }}" target="_blank" rel="noopener" class="font-medium text-brand-700 hover:underline">{{ offer.provider.name }}</a>
+                            {% if offer.provider.kind == 'studio' %}<div class="text-xs text-ink/50">Studio, gewerblich</div>{% endif %}
                             <div class="text-xs text-ink/40">{{ offer.lastConfirmedAt ? 'Stand ' ~ offer.lastConfirmedAt|date('d.m.Y') : 'wartet auf Freigabe' }}</div>
                         </div>
                     </li>
@@ -333,7 +334,7 @@
     <div class="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <section class="text-sm text-ink/60 space-y-2 max-w-2xl">
             <h2 class="font-[family-name:var(--font-display)] text-base font-bold text-ink">Woher die Zeiten kommen</h2>
-            <p>Der {{ site_name }} liest die Trainingszeiten von den Seiten der Anbieter und prüft sie jede Woche. „Stand“ nennt den Tag, an dem eine Zeit dort zuletzt so stand. Verbindlich ist immer die Seite des Vereins, ein Klick auf den Namen führt dorthin.</p>
+            <p>Der {{ site_name }} liest die Trainingszeiten von den Seiten der Anbieter und prüft sie jede Woche. „Stand“ nennt den Tag, an dem eine Zeit dort zuletzt so stand. Verbindlich ist immer die Seite des Anbieters, ein Klick auf den Namen führt dorthin. Mit „Studio“ sind gewerbliche Anbieter gekennzeichnet: Fitness- und Kampfsportstudios, Tanzschulen, Praxen.</p>
             <p>Die Rubrik ist im Aufbau{% if totalListed > 0 %}: bisher {{ totalListed }} Wochenzeiten von {{ providers|length }} {{ providers|length == 1 ? 'Anbieter' : 'Anbietern' }}{% endif %}. Fehlt dein Verein oder stimmt etwas nicht? <a href="{{ path('page_impressum') }}#kontakt" class="text-brand-700 hover:underline">Schreib mir.</a></p>
         </section>
         {% if sportEvents is not empty %}
