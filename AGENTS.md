@@ -155,7 +155,9 @@ stehen auf der Sportseite daneben.
   wörtlich im Seitentext, keine Kontaktdaten) und `SportSync` vergleicht in
   Code mit dem Bestand: neu, geändert, bestätigt, fehlt. Findet eine Lesung
   weniger als halb so viele Zeiten, wie die Seiten Zeitspannen tragen, steht das
-  als Hinweis beim Anbieter in `/admin/sport`.
+  als Hinweis beim Anbieter in `/admin/sport`. Die KI bekommt die Adresse der
+  Seite mit, weil Abteilungsseiten ihre Sportart oft nur dort nennen
+  (`fechten.verein.example/trainingszeiten`).
 - **Freigabe:** Nichts davon ist sofort sichtbar. Neues, Änderungen und
   Wegfall warten unter `/admin/sport` auf ein Ja oder Nein. Ausnahme: Fehlt ein
   gezeigtes Angebot in zwei Läufen in Folge, wird es abgeschaltet (der zweite
@@ -180,9 +182,11 @@ stehen auf der Sportseite daneben.
   Spalte je Halle oder Platz, Mannschaften als Kürzel) liest die Auslese nur
   lückenhaft und von Lauf zu Lauf verschieden: nicht anbinden, solange es
   dafür keinen eigenen Leser gibt. Seiten, deren Titel eine Person nennt,
-  bleiben draußen. Welche der recherchierten Quellen angebunden sind und
-  warum die übrigen nicht, steht nicht im Repo, sondern in der Recherche-Liste
-  (Spalten `stand_anbindung`, `grund`).
+  bleiben draußen, ebenso Seiten, die erkennbar einen alten Stand zeigen
+  (Kursdaten oder "gültig bis" aus dem Vorjahr), und Sammellisten, die nur
+  wiederholen, was beim Verein selbst steht. Welche der recherchierten Quellen
+  angebunden sind und warum die übrigen nicht, steht nicht im Repo, sondern in
+  zwei Bestandslisten neben der Recherche (Spalten `stand_anbindung`, `grund`).
 - **Seite:** drei Ansichten derselben Auswahl: Wochenplan (ein Wochentag, bei
   wenigen Treffern die ganze Woche), Übersicht (`?ansicht=uebersicht`: wer
   bietet welche Sportart) und Karte (`?ansicht=karte`: die Orte des Kreises mit
