@@ -88,7 +88,7 @@ final class SportProbeCommand extends Command
         $started = microtime(true);
         try {
             foreach ($documents as $document) {
-                $found = $this->extractor->extract((string) $input->getOption('name'), (string) $input->getOption('city'), $document['text'], (string) $input->getOption('effort'));
+                $found = $this->extractor->extract((string) $input->getOption('name'), (string) $input->getOption('city'), $document['text'], (string) $input->getOption('effort'), pageUrl: $document['url']);
                 $dropped += $found['dropped'];
                 foreach ($found['drafts'] as $draft) {
                     $drafts[$draft->identity()] ??= $draft->withSourceUrl($document['url']);

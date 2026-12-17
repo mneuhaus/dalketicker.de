@@ -27,6 +27,7 @@ final class SportChecker
     private const SHRINK_GUARD_FROM = 10;
     /** From this many time ranges on the pages on, a reading of fewer than half of them is pointed out. */
     private const THIN_READING_FROM = 10;
+    private const THIN_READING_MARK = ' Auffällig: ';
 
     public function __construct(
         private readonly SportPageFetcher $fetcher,
@@ -70,7 +71,9 @@ final class SportChecker
             foreach ($read as [$page]) {
                 $page->markChecked($now);
             }
-            $provider->recordRun($now, SportProvider::STATUS_UNCHANGED, sprintf('Seiten unverändert, %d Angebote bestätigt.', $confirmed));
+            // What the last reading pointed out is still true of an unchanged page.
+            $hint = strstr((string) $provider->getLastMessage(), self::THIN_READING_MARK);
+            $provider->recordRun($now, SportProvider::STATUS_UNCHANGED, sprintf('Seiten unverändert, %d Angebote bestätigt.', $confirmed).($hint !== false ? $hint : ''));
             $this->em->flush();
 
             return true;
@@ -88,7 +91,7 @@ final class SportChecker
             foreach ($read as [$page, $documents]) {
                 foreach ($documents as $document) {
                     $timeRanges += PageText::timeRangeCount($document['text']);
-                    $found = $this->extractor->extract($provider->getName(), $provider->getCity(), $document['text'], known: $known);
+                    $found = $this->extractor->extract($provider->getName(), $provider->getCity(), $document['text'], known: $known, pageUrl: $document['url']);
                     $dropped += $found['dropped'];
                     foreach ($found['drafts'] as $draft) {
                         // Visitors are sent to the page that was configured,
@@ -159,7 +162,7 @@ final class SportChecker
     private static function thinReadingHint(int $timeRanges, int $read): string
     {
         return $timeRanges >= self::THIN_READING_FROM && $read * 2 < $timeRanges
-            ? sprintf(' Auffällig: %d Zeitspannen im Seitentext, nur %d Zeiten gelesen. Bitte mit der Seite vergleichen.', $timeRanges, $read)
+            ? sprintf('%s%d Zeitspannen im Seitentext, nur %d Zeiten gelesen. Bitte mit der Seite vergleichen.', self::THIN_READING_MARK, $timeRanges, $read)
             : '';
     }
 
