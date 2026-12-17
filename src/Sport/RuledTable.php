@@ -116,6 +116,17 @@ final class RuledTable
     }
 
     /**
+     * Where the vertical lines of the page's ruling stand, left to right: the
+     * columns of whatever table the page holds.
+     *
+     * @return list<float>
+     */
+    public static function columnEdges(string $svg): array
+    {
+        return self::cluster(array_column(self::lines($svg)[1], 'at'));
+    }
+
+    /**
      * The thin dark shapes of the drawing: the ruling.
      *
      * @return array{0: list<array{at: float, from: float, to: float}>, 1: list<array{at: float, from: float, to: float}>} horizontal and vertical lines

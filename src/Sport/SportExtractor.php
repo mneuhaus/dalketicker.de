@@ -266,7 +266,10 @@ final class SportExtractor
             Felder:
             - titel: Name der Gruppe, kurz und wie auf der Seite ("Tischtennis Erwachsene",
               "Fußball E-Jugend"). Steht dort nur die Sportart, nimm die Sportart. Keine
-              Personennamen, keine Kontaktdaten.
+              Personennamen, keine Kontaktdaten. Nennt die Seite zu einer Gruppe einen anderen
+              Verein als den Anbieter (der Hallenplan einer Stadt: "Abt. Tennis RW Musterdorf",
+              "Yoga, SC Muster"), gehört er hinter den Namen: "Tennis (RW Musterdorf)",
+              "Yoga (SC Muster)".
             - sportart: der am besten passende Schlüssel aus der Liste unten, sonst "sonstiges".
             - sportart_text: die Bezeichnung der Sportart, wie die Seite sie nennt.
             - alter_von / alter_bis: nur wenn die Seite ein Alter nennt ("6–8 Jahre", "ab 16" →

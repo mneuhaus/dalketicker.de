@@ -218,7 +218,10 @@ final class SportPageFetcher
                 'text' => html_entity_decode($w[5], \ENT_QUOTES | \ENT_HTML5, 'UTF-8'),
             ], $found);
 
-            return RuledTable::hallPlan((string) @file_get_contents($drawing), $words);
+            $svg = (string) @file_get_contents($drawing);
+
+            // Drawn as a grid of days and hours, or written as a list of time slots.
+            return RuledTable::hallPlan($svg, $words) ?? SlotList::hallPlan($words, RuledTable::columnEdges($svg));
         } catch (\RuntimeException) {
             // The page stays what it was: plain text.
             return null;

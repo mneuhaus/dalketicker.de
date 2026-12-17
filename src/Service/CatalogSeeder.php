@@ -439,6 +439,10 @@ final class CatalogSeeder
             'stadt-rietberg-hallen' => ['guetersloh', 'Stadt Rietberg: Sporthallen', SportProvider::KIND_MUNICIPALITY, 'Rietberg', 'https://www.rietberg.de/', [
                 ['https://www.rietberg.de/leben-in-rietberg/sporthallen-belegungsplaene.html', 'Sport_Freizeit/[^/]+\.pdf', SportPageFetcher::FOLLOW_ALL],
             ]],
+            // Lists of time slots, one PDF per hall (SlotList).
+            'stadt-shs-hallen' => ['guetersloh', 'Stadt Schloß Holte-Stukenbrock: Sporthallen', SportProvider::KIND_MUNICIPALITY, 'Schloß Holte-Stukenbrock', 'https://www.schlossholtestukenbrock.de/', [
+                ['https://www.schlossholtestukenbrock.de/freizeit-tourismus/sport-spiel/sportanlagen', 'Sport_und_Spiel/[^/]+\.pdf', SportPageFetcher::FOLLOW_ALL],
+            ]],
             'parkbad-versmold' => ['guetersloh', 'Parkbad Versmold', SportProvider::KIND_MUNICIPALITY, 'Versmold', 'https://www.versmold.de/', $this->pages('https://www.versmold.de/', ['de/freizeit-und-tourismus/parkbad/Kurse.php'])],
         ];
     }
