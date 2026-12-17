@@ -310,7 +310,6 @@ final class CatalogSeeder
 
             // Second round: the rest of the research list that keeps weekly
             // times on a page anyone can read, the public baths among them.
-            'sc-eintracht-guetersloh' => ['guetersloh', 'SC Eintracht Gütersloh', SportProvider::KIND_CLUB, 'Gütersloh', 'https://sce-guetersloh.de/', $this->pages('https://sce-guetersloh.de/', [''])],
             'sv-avenwedde' => ['guetersloh', 'SV Avenwedde 1925', SportProvider::KIND_CLUB, 'Gütersloh', 'https://sv-avenwedde.de/', $this->pages('https://sv-avenwedde.de/hallensport/', [
                 'kinderturnen/', 'damenturnen/', 'herren-freizeitsport/',
             ])],
@@ -367,9 +366,7 @@ final class CatalogSeeder
             // through the towns' club registers.
             'box-club-guetersloh' => ['guetersloh', 'Box-Club Gütersloh', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.boxclubguetersloh.de/', $this->pages('https://www.boxclubguetersloh.de/', ['trainingsplan/'])],
             'cfb-guetersloh' => ['guetersloh', 'CfB Gütersloh (Club für Badminton)', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.guetersloh.de/de/vereinsverzeichnis/vereine/3303851362.php', $this->pages('https://www.guetersloh.de/', ['de/vereinsverzeichnis/vereine/3303851362.php'])],
-            'faltbootgilde-guetersloh' => ['guetersloh', 'Gütersloher Faltbootgilde 1931', SportProvider::KIND_CLUB, 'Gütersloh', 'https://www.faltbootgilde.de/', $this->pages('https://www.faltbootgilde.de/', ['training/'])],
             'guetersloher-schachverein' => ['guetersloh', 'Gütersloher Schachverein von 1923', SportProvider::KIND_CLUB, 'Gütersloh', 'https://gtsv23.de/', $this->pages('https://gtsv23.de/', ['wir-uber-uns/spielbetrieb/spielabend-ort/'])],
-            'tauchsportclub-guetersloh' => ['guetersloh', 'Tauchsportclub Gütersloh', SportProvider::KIND_CLUB, 'Gütersloh', 'https://tscg.de/', $this->pages('https://tscg.de/', [''])],
             'blau-gelb-guetersloh' => ['guetersloh', 'Sportvereinigung Blau-Gelb Gütersloh', SportProvider::KIND_CLUB, 'Gütersloh', 'https://blau-gelb-guetersloh.jimdofree.com/', $this->pages('https://blau-gelb-guetersloh.jimdofree.com/', [''])],
             'ravensberger-squash-club' => ['guetersloh', '1. Ravensberger Squash Club', SportProvider::KIND_CLUB, 'Halle (Westf.)', 'https://ravensberger-squash-club.de/', $this->pages('https://ravensberger-squash-club.de/', ['?page_id=105'])],
             'drk-halle' => ['guetersloh', 'DRK-Begegnungsstätte Halle', SportProvider::KIND_OTHER, 'Halle (Westf.)', 'https://www.drk-guetersloh.de/', $this->pages('https://www.drk-guetersloh.de/', ['begegnungsstaette-halle'])],
@@ -381,7 +378,6 @@ final class CatalogSeeder
             'dlrg-harsewinkel' => ['guetersloh', 'DLRG Ortsgruppe Harsewinkel', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://harsewinkel.dlrg.de/', $this->pages('https://harsewinkel.dlrg.de/', ['sport/trainingszeiten/'])],
             'gruen-weiss-harsewinkel' => ['guetersloh', 'Grün-Weiß Harsewinkel 1978', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://www.gruen-weiss-harsewinkel-1978-e-v.de/', $this->pages('https://www.gruen-weiss-harsewinkel-1978-e-v.de/', [''])],
             'ski-club-harsewinkel' => ['guetersloh', 'Ski-Club Harsewinkel', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://www.skiclub-harsewinkel.de/', $this->pages('https://www.skiclub-harsewinkel.de/', ['termine/fitness-training-f%C3%BCr-erwachsene/'])],
-            'sportschuetzen-marienfeld' => ['guetersloh', 'Sportschützen des Heimatvereins Marienfeld', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://www.heimatverein-marienfeld.de/', $this->pages('https://www.heimatverein-marienfeld.de/', ['gruppen/sportschuetzen'])],
             'tri-speed-marienfeld' => ['guetersloh', 'Tri-Speed Marienfeld', SportProvider::KIND_CLUB, 'Harsewinkel', 'https://trispeed.de/', $this->pages('https://trispeed.de/', ['training/'])],
             'schuetzengilde-herzebrock' => ['guetersloh', 'Schützengilde Herzebrock', SportProvider::KIND_CLUB, 'Herzebrock-Clarholz', 'https://schuetzengilde-herzebrock.de/', $this->pages('https://schuetzengilde-herzebrock.de/', ['schiesssport/'])],
             'sportschuetzen-clarholz-heerde' => ['guetersloh', 'Sportschützen Hubertus Clarholz-Heerde', SportProvider::KIND_CLUB, 'Herzebrock-Clarholz', 'https://www.clarholz-heerde.de/', $this->pages('https://www.clarholz-heerde.de/', ['sportschuetzen/'])],
@@ -402,7 +398,6 @@ final class CatalogSeeder
             // The club's offer search needs a script; of its department pages only dancing names its times.
             'viktoria-rietberg' => ['guetersloh', 'TuS Viktoria Rietberg', SportProvider::KIND_CLUB, 'Rietberg', 'https://www.viktoria-rietberg.de/', $this->pages('https://www.viktoria-rietberg.de/', ['vereinssport/tanzen/trainingszeiten/'])],
             'sw-sende' => ['guetersloh', 'SW Sende', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://www.swsende.de/', $this->pages('https://www.swsende.de/', ['breitensport/', 'ringen/'])],
-            'schach-club-stukenbrock' => ['guetersloh', 'Schach-Club Stukenbrock 69', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://schachclub-shs.de/', $this->pages('https://schachclub-shs.de/', ['training/'])],
             'st-achatius-stukenbrock-senne' => ['guetersloh', 'St. Achatius Schützenbruderschaft Stukenbrock-Senne', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://www.stukenbrock-senne.de/achatius/', $this->pages('https://www.stukenbrock-senne.de/achatius/', ['?page_id=22'])],
             'st-michael-liemke' => ['guetersloh', 'St. Michael Schützenbruderschaft Liemke', SportProvider::KIND_CLUB, 'Schloß Holte-Stukenbrock', 'https://st-michael-schuetzen.de/', $this->pages('https://st-michael-schuetzen.de/', ['index.php/schiessabteilung'])],
             'schachklub-steinhagen' => ['guetersloh', 'Schachklub Steinhagen', SportProvider::KIND_CLUB, 'Steinhagen', 'http://www.schachklub-steinhagen.de/', $this->pages('http://www.schachklub-steinhagen.de/', ['Home/'])],
