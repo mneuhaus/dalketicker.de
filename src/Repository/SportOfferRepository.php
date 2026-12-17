@@ -209,6 +209,32 @@ class SportOfferRepository extends ServiceEntityRepository
     }
 
     /**
+     * The times more than one provider lists in the same town for the same
+     * sport: a town's hall plan and the club itself, an overview and its
+     * source. Most are the same group twice, and only one should be shown.
+     *
+     * @return array<string, true> "weekday|start minute|town|sport"
+     */
+    public function sharedSlots(): array
+    {
+        $rows = $this->createQueryBuilder('o')
+            ->select('o.weekday AS weekday, o.startMinute AS start, o.city AS city, o.sport AS sport')
+            ->andWhere('o.status IN (:listable)')
+            ->setParameter('listable', [SportOffer::STATUS_PUBLISHED, SportOffer::STATUS_PENDING])
+            ->groupBy('o.weekday, o.startMinute, o.city, o.sport')
+            ->having('COUNT(DISTINCT o.provider) > 1')
+            ->getQuery()
+            ->getArrayResult();
+
+        $shared = [];
+        foreach ($rows as $row) {
+            $shared[$row['weekday'].'|'.$row['start'].'|'.$row['city'].'|'.$row['sport']] = true;
+        }
+
+        return $shared;
+    }
+
+    /**
      * Counts per provider and status, for the admin overview.
      *
      * @return array<int, array<string, int>> provider id => status => count

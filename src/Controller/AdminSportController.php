@@ -43,6 +43,7 @@ final class AdminSportController extends AbstractController
             'providers' => $this->providers->findForAdmin(),
             'review' => $review,
             'counts' => $this->offers->statusCounts(),
+            'shared' => $this->offers->sharedSlots(),
         ]);
     }
 

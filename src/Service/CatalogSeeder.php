@@ -435,6 +435,10 @@ final class CatalogSeeder
             'wingtsun-akademie-verl' => ['guetersloh', 'WingTsun Akademie Verl', SportProvider::KIND_STUDIO, 'Verl', 'https://www.wingtsun-selbstverteidigung.de/', $this->pages('https://www.wingtsun-selbstverteidigung.de/', ['standorte/verl/'])],
             'fitness-factory-werther' => ['guetersloh', 'Fitness Factory Werther', SportProvider::KIND_STUDIO, 'Werther (Westf.)', 'https://werther.fitness-factories.de/', $this->pages('https://werther.fitness-factories.de/', ['kurse'])],
             'physiowelt-borgholzhausen' => ['guetersloh', 'Physiowelt Borgholzhausen', SportProvider::KIND_STUDIO, 'Borgholzhausen', 'https://physiowelt-borgholzhausen.de/', $this->pages('https://physiowelt-borgholzhausen.de/', ['kurse/'])],
+            // The town's hall plans: tables printed to PDF, read from their ruling (RuledTable).
+            'stadt-rietberg-hallen' => ['guetersloh', 'Stadt Rietberg: Sporthallen', SportProvider::KIND_MUNICIPALITY, 'Rietberg', 'https://www.rietberg.de/', [
+                ['https://www.rietberg.de/leben-in-rietberg/sporthallen-belegungsplaene.html', 'Sport_Freizeit/[^/]+\.pdf', SportPageFetcher::FOLLOW_ALL],
+            ]],
             'parkbad-versmold' => ['guetersloh', 'Parkbad Versmold', SportProvider::KIND_MUNICIPALITY, 'Versmold', 'https://www.versmold.de/', $this->pages('https://www.versmold.de/', ['de/freizeit-und-tourismus/parkbad/Kurse.php'])],
         ];
     }

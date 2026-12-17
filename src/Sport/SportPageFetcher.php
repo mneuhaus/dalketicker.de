@@ -190,16 +190,53 @@ final class SportPageFetcher
         try {
             file_put_contents($file, $pdf);
             // -layout keeps the columns of a plan next to each other.
-            $process = new Process(['pdftotext', '-layout', '-enc', 'UTF-8', $file, '-']);
-            $process->setTimeout(60);
-            $process->run();
-            if (!$process->isSuccessful()) {
-                throw new \RuntimeException(sprintf('PDF %s lässt sich nicht lesen (pdftotext: %s).', $url, trim($process->getErrorOutput()) ?: 'nicht installiert?'));
+            $pages = explode("\f", $this->poppler($url, ['pdftotext', '-layout', '-enc', 'UTF-8', $file, '-']));
+            foreach ($pages as $i => $page) {
+                // A page with the weekdays in a row may be a hall plan drawn
+                // as a table: that is read from its ruling, not from its text.
+                if (preg_match_all('/\b(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag)\b/u', $page) >= 5) {
+                    $pages[$i] = $this->hallPlan($url, $file, $i + 1) ?? $page;
+                }
             }
 
-            return trim(preg_replace('/\n{3,}/', "\n\n", str_replace("\f", "\n\n", $process->getOutput())) ?? '');
+            return trim(preg_replace('/\n{3,}/', "\n\n", implode("\n\n", $pages)) ?? '');
         } finally {
             @unlink($file);
         }
+    }
+
+    /** One page of a PDF as a hall plan ({@see RuledTable}); null when it is none. */
+    private function hallPlan(string $url, string $file, int $page): ?string
+    {
+        $drawing = $file.'.svg';
+        try {
+            $boxes = $this->poppler($url, ['pdftotext', '-bbox', '-enc', 'UTF-8', '-f', (string) $page, '-l', (string) $page, $file, '-']);
+            $this->poppler($url, ['pdftocairo', '-svg', '-f', (string) $page, '-l', (string) $page, $file, $drawing]);
+            preg_match_all('~<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)</word>~s', $boxes, $found, \PREG_SET_ORDER);
+            $words = array_map(static fn (array $w): array => [
+                'x1' => (float) $w[1], 'y1' => (float) $w[2], 'x2' => (float) $w[3], 'y2' => (float) $w[4],
+                'text' => html_entity_decode($w[5], \ENT_QUOTES | \ENT_HTML5, 'UTF-8'),
+            ], $found);
+
+            return RuledTable::hallPlan((string) @file_get_contents($drawing), $words);
+        } catch (\RuntimeException) {
+            // The page stays what it was: plain text.
+            return null;
+        } finally {
+            @unlink($drawing);
+        }
+    }
+
+    /** @param list<string> $command */
+    private function poppler(string $url, array $command): string
+    {
+        $process = new Process($command);
+        $process->setTimeout(60);
+        $process->run();
+        if (!$process->isSuccessful()) {
+            throw new \RuntimeException(sprintf('PDF %s lässt sich nicht lesen (%s: %s).', $url, $command[0], trim($process->getErrorOutput()) ?: 'nicht installiert?'));
+        }
+
+        return $process->getOutput();
     }
 }

@@ -81,6 +81,7 @@
                                         {% else %}
                                             <span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs font-medium">neu</span>
                                         {% endif %}
+                                        {% if shared[offer.weekday ~ '|' ~ offer.startMinute ~ '|' ~ offer.city ~ '|' ~ offer.sport] is defined %}<span class="rounded-full bg-sky-100 text-sky-900 px-2 py-0.5 text-xs font-medium" title="Zur selben Zeit nennt ein anderer Anbieter im selben Ort dieselbe Sportart">evtl. doppelt</span>{% endif %}
                                         <span class="font-medium text-ink">{{ offer.title }}</span>
                                         <span class="text-ink/50">{{ offer.sportName }}</span>
                                         <div class="text-ink/70">
