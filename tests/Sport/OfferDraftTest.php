@@ -24,6 +24,26 @@ final class OfferDraftTest extends TestCase
         self::assertSame(['senioren'], OfferDraft::audiencesFor(60, null, []));
     }
 
+    public function testARemarkTellsWhenACourseIsOver(): void
+    {
+        $today = new \DateTimeImmutable('2026-12-17 10:00', new \DateTimeZone('Europe/Berlin'));
+        $ended = static fn (?string $note): bool => OfferDraft::remarkSaysEnded($note, $today);
+
+        self::assertTrue($ended('Kurs 08.09.–08.12.2026, 12 Einheiten'));
+        self::assertTrue($ended('8 Termine, 29.10. bis 17.12.2025'));
+        self::assertTrue($ended('ab 10.09.2026, 8 Termine'));
+        self::assertTrue($ended('ab 22.9.25, 10 Termine'));
+        self::assertTrue($ended('Kursstart 3.11.2025, Anmeldung bis 12.10.2025'));
+
+        self::assertFalse($ended('10 Termine 04.01.–08.03.2027'), 'still to come');
+        self::assertFalse($ended('Start 15.01.2027, 10 Termine'));
+        self::assertFalse($ended('Neu, Start 05.11.2026, 7 Termine'), 'the last session is this week');
+        self::assertFalse($ended('Ab 05.02.2025'), 'a group that says when it began goes on');
+        self::assertFalse($ended('Trainingspause 22.12.–7.1.'), 'no year, no verdict');
+        self::assertFalse($ended('nicht in den Ferien'));
+        self::assertFalse($ended(null));
+    }
+
     public function testWithoutAnAgeTheStatedAudiencesCountInTheirFixedOrder(): void
     {
         self::assertSame(['jugend', 'senioren'], OfferDraft::audiencesFor(null, null, ['senioren', 'jugend', 'unbekannt']));

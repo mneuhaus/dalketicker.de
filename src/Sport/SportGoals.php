@@ -40,7 +40,10 @@ final class SportGoals
                 'bootcamp', 'cardio', 'aerobic', 'am step', 'step-', 'cycling', 'spinning', 'jumping', 'dance fitness', 'dance-fitness',
                 'aquafit', 'aqua-fit', 'aqua fit', 'aquajog', 'aqua-jog', 'aqua jog', 'aquapower', 'aqua-power', 'aqua zumba', 'aquazumba',
             ],
-            'events' => ['abnehm', 'diät', 'schlank', 'fasten', 'kalorien', 'fatburn', 'stoffwechsel', 'übergewicht', 'wunschgewicht', 'ernährung'],
+            'events' => [
+                'abnehm', 'diät', 'schlank', 'fasten', 'kalorien', 'fatburn', 'stoffwechsel', 'übergewicht', 'wunschgewicht', 'ernährung',
+                'bauch', 'workout', 'bodystyling', 'hiit', 'zumba', 'aerobic', 'fit-mix', 'intervall',
+            ],
         ],
         'ausdauer' => [
             'label' => 'Ausdauer & Kondition',
@@ -96,7 +99,7 @@ final class SportGoals
                 'fussball', 'handball', 'basketball', 'volleyball', 'hockey', 'football', 'frisbee', 'tennis', 'tischtennis', 'badminton', 'squash',
                 'leichtathletik', 'rettungsschwimmen', 'darts',
             ]],
-            'events' => ['seniorensport', 'seniorengymnastik', 'sitzgymnastik', 'sturzpräv', 'rollator', 'fit im alter'],
+            'events' => ['seniorensport', 'seniorengymnastik', 'sitzgymnastik', 'sturzpräv', 'rollator', 'fit im alter', 'für ältere', '50+', '60+'],
         ],
         'familie' => [
             'label' => 'Eltern & Kind',

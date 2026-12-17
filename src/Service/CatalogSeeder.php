@@ -413,7 +413,6 @@ final class CatalogSeeder
             'asia-sport-akademie-guetersloh' => ['guetersloh', 'Asia Sport Akademie Gütersloh', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.asa-gt.de/', $this->pages('https://www.asa-gt.de/', ['kursplan.html'])],
             'kampfsportcenter-guetersloh' => ['guetersloh', 'KCGT Kampfsportcenter Gütersloh', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.kc-gt.de/', $this->pages('https://www.kc-gt.de/', ['kursplan'])],
             'kampfsportzentrum-oezdemir' => ['guetersloh', 'Kampfsportzentrum Özdemir', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.kampfsportzentrum-oezdemir.de/', $this->pages('https://www.kampfsportzentrum-oezdemir.de/standorte/', ['guetersloh', 'rietberg', 'verl'])],
-            'm-dance-studio' => ['guetersloh', 'M Dance Studio', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.mdancestudio.de/', $this->pages('https://www.mdancestudio.de/', ['kursplan'])],
             'mg-motionarts' => ['guetersloh', 'MG.MotionArts', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://mgmotionarts.de/', $this->pages('https://mgmotionarts.de/', [''])],
             'sport-ballett-neumann' => ['guetersloh', 'Sport & Ballett Neumann', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://sbn-gt.de/', $this->pages('https://sbn-gt.de/', ['project/ballet/'])],
             'sporttempel-guetersloh' => ['guetersloh', 'Sporttempel Gütersloh', SportProvider::KIND_STUDIO, 'Gütersloh', 'https://www.sporttempel-gt.de/', $this->pages('https://www.sporttempel-gt.de/', ['trainingsplan/'])],
@@ -434,7 +433,6 @@ final class CatalogSeeder
             'tanzschule-tina-droege' => ['guetersloh', 'Tanzschule Tina Dröge', SportProvider::KIND_STUDIO, 'Steinhagen', 'http://tanzschule-tina-droege.de/', $this->pages('http://tanzschule-tina-droege.de/', [''])],
             'neumann-physio-steinhagen' => ['guetersloh', 'Neumann Physio (Rehasport)', SportProvider::KIND_STUDIO, 'Steinhagen', 'https://www.neumann-physio.de/', $this->pages('https://www.neumann-physio.de/', ['rehasport-steinhagen/'])],
             'wingtsun-akademie-verl' => ['guetersloh', 'WingTsun Akademie Verl', SportProvider::KIND_STUDIO, 'Verl', 'https://www.wingtsun-selbstverteidigung.de/', $this->pages('https://www.wingtsun-selbstverteidigung.de/', ['standorte/verl/'])],
-            'physiotherapie-versmold' => ['guetersloh', 'Physiotherapie Versmold (Rehasport)', SportProvider::KIND_STUDIO, 'Versmold', 'https://physiotherapie-versmold.de/', $this->pages('https://physiotherapie-versmold.de/', ['rehasport/'])],
             'fitness-factory-werther' => ['guetersloh', 'Fitness Factory Werther', SportProvider::KIND_STUDIO, 'Werther (Westf.)', 'https://werther.fitness-factories.de/', $this->pages('https://werther.fitness-factories.de/', ['kurse'])],
             'physiowelt-borgholzhausen' => ['guetersloh', 'Physiowelt Borgholzhausen', SportProvider::KIND_STUDIO, 'Borgholzhausen', 'https://physiowelt-borgholzhausen.de/', $this->pages('https://physiowelt-borgholzhausen.de/', ['kurse/'])],
             'parkbad-versmold' => ['guetersloh', 'Parkbad Versmold', SportProvider::KIND_MUNICIPALITY, 'Versmold', 'https://www.versmold.de/', $this->pages('https://www.versmold.de/', ['de/freizeit-und-tourismus/parkbad/Kurse.php'])],
@@ -675,7 +673,7 @@ final class CatalogSeeder
         $ready = [
             'jsonld', 'rss', 'stadt_gt', 'auf_schluer', 'theater_gt', 'stadthalle_gt',
             'weberei', 'bambi_kino', 'wapelbad', 'erfolgskreis_gt', 'radio_gt', 'wilhalm',
-            'kgb_langenberg', 'stadtbib_gt', 'vhs_gt', 'vhs_re', 'ics', 'anno_events',
+            'kgb_langenberg', 'stadtbib_gt', 'vhs_gt', 'vhs_re', 'sbw_nrw', 'ics', 'anno_events',
             'dreiecksplatz', 'wolpertinger', 'flowl', 'marktcom', 'gtv1879', 'json',
             // Built in the 2026-05-31 importer-backlog batch:
             'stadt_rietberg', 'stadt_shs', 'stadt_verl', 'stadt_versmold', 'gem_steinhagen',
@@ -712,6 +710,7 @@ final class CatalogSeeder
             ['filmwerk_gt', 'Filmwerk Gütersloh', SourceType::Html, 'https://web.filmwerk-gt.de/', 'manual', 'Gütersloh'],
             ['stadtbib_gt', 'Stadtbibliothek Gütersloh', SourceType::Html, 'https://stadtbibliothek-guetersloh.easy2book.de/veranstaltungen/', 'stadtbib_gt', 'Gütersloh'],
             ['vhs_gt', 'VHS Gütersloh', SourceType::Html, 'https://www.vhs-gt.de/kurssuche/liste', 'vhs_gt', 'Gütersloh'],
+            ['sbw_guetersloh', 'SportBildungswerk Gütersloh', SourceType::Html, 'https://sbw-nrw.de/guetersloh/sportkurse', 'sbw_nrw', null],
             ['musikschule_gt', 'Musikschule für den Kreis Gütersloh', SourceType::Html, 'https://www.musikschule-guetersloh.de/veranstaltungen', 'musikschule_gt', 'Gütersloh'],
             ['wapelbad', 'Wapelbad', SourceType::Html, 'https://www.wapelbad.de/about-1', 'wapelbad', 'Gütersloh'],
             ['stadtmuseum_gt', 'Stadtmuseum Gütersloh', SourceType::Html, 'https://www.stadtmuseum-guetersloh.de/termine', 'manual', 'Gütersloh'],
@@ -790,6 +789,9 @@ final class CatalogSeeder
         foreach (['stadthalle_gt', 'gartenschaupark', 'stadtbib_rietberg'] as $key) {
             $out[$key][7] = ['minHoursBetweenRuns' => 20];
         }
+        // Sport courses of the district sport federation's education arm, in
+        // several towns (no default town). About 160 slow requests per run.
+        $out['sbw_guetersloh'][7] = ['sitemap' => 'https://sbw-nrw.de/__sitemap__/guetersloh.xml', 'minHoursBetweenRuns' => 20];
 
         // [key => [name, type, url, importer, city, optional config]]
         $paderbornCatalog = [

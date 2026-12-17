@@ -103,7 +103,10 @@ final class SportChecker
         } catch (AiUnavailableException|AiDeclinedException $e) {
             return $this->fail($provider, $now, $e->getMessage());
         }
-        $drafts = array_values($drafts);
+        // Courses a page still lists although their last session is behind.
+        $allRead = \count($drafts);
+        $drafts = array_values(array_filter($drafts, static fn (OfferDraft $draft): bool => !OfferDraft::remarkSaysEnded($draft->note, $now)));
+        $ended = $allRead - \count($drafts);
 
         $shown = $this->offers->countPublished($provider);
         if ($drafts === []) {
@@ -119,7 +122,8 @@ final class SportChecker
         }
         $provider->recordRun($now, SportProvider::STATUS_OK, $report->summary()
             .($dropped > 0 ? sprintf(' %d gemeldete Zeiten verworfen (nicht im Seitentext).', $dropped) : '')
-            .self::thinReadingHint($timeRanges, \count($drafts)));
+            .($ended > 0 ? sprintf(' %d Zeiten abgelaufener Kurse ausgelassen.', $ended) : '')
+            .self::thinReadingHint($timeRanges, $allRead));
         $this->em->flush();
 
         return true;

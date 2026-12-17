@@ -46,6 +46,50 @@ final class OfferDraft
     ) {
     }
 
+    /**
+     * Whether the remark says the offer is over: a course that ran until a
+     * date now past ("08.09.–08.12.2026"), or one of so many sessions from a
+     * start date ("ab 10.09.2026, 8 Termine") whose last one lies behind.
+     * Clubs leave such courses on their pages for months. A group that merely
+     * names when it began ("ab 05.02.2025") is not over.
+     */
+    public static function remarkSaysEnded(?string $note, \DateTimeImmutable $today): bool
+    {
+        if ($note === null) {
+            return false;
+        }
+        $date = '(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})(?!\d)';
+        $day = static function (array $m, int $at) use ($today): ?\DateTimeImmutable {
+            $year = (int) $m[$at + 2];
+            $year += $year < 100 ? 2000 : 0;
+
+            return checkdate((int) $m[$at + 1], (int) $m[$at], $year) ? $today->setDate($year, (int) $m[$at + 1], (int) $m[$at])->setTime(23, 59) : null;
+        };
+
+        // "… – 08.12.2026", "… bis 15.09.2026"
+        if (preg_match_all('/(?:–|—|-|\bbis)\s*(?:zum\s+)?'.$date.'/u', $note, $ends, \PREG_SET_ORDER) > 0) {
+            $last = null;
+            foreach ($ends as $m) {
+                $end = $day($m, 1);
+                $last = $end !== null && ($last === null || $end > $last) ? $end : $last;
+            }
+            if ($last !== null) {
+                return $last < $today;
+            }
+        }
+
+        // "ab 10.09.2026, 8 Termine", "Start 05.11.2026, 7 Termine", "10 Einheiten ab 22.9.25"
+        if (preg_match('/(\d{1,3})\s*(?:Kurstermine|Termine|Einheiten|Übungsabende|Abende|Wochen)\b/u', $note, $count) === 1
+            && preg_match('/(?:\bab|\bStart|\bKursstart|\bBeginn|\bvom)\s*(?:dem\s+|am\s+)?'.$date.'/ui', $note, $m) === 1) {
+            $start = $day($m, 1);
+
+            // A week per session, and two more for the breaks a course takes.
+            return $start !== null && $start->modify(sprintf('+%d days', ((int) $count[1] - 1) * 7 + 14)) < $today;
+        }
+
+        return false;
+    }
+
     public function withSourceUrl(string $url): self
     {
         return new self(
